@@ -125,6 +125,24 @@ describe('Leaflet Map Switcher, Animated Vehicle Bearings & Dual Portals', () =>
           )
         );
       }
+      if (url.includes('/api/vision')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              hazardType: 'FLOOD',
+              severity: 'EXTREME',
+              passableForHeavyTruck: false,
+              recommendedVehicleType: 'ALL_TERRAIN_VAN',
+              estimatedWaterDepthCm: 95,
+              confidence: 0.94,
+              tacticalSummary: 'Severe flash flood across roadway; 4x4 bypass mandatory.',
+              source: 'DETERMINISTIC_VISION_FALLBACK',
+              model: 'deterministic-vision-rules',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+        );
+      }
       if (url.includes('/api/swarm')) {
         return Promise.reject(new Error('Offline test fallback'));
       }
@@ -296,6 +314,13 @@ describe('Leaflet Map Switcher, Animated Vehicle Bearings & Dual Portals', () =>
     await waitFor(() => {
       const status = screen.getByRole('status');
       expect(status.textContent).toContain('ORD-USR-');
+    });
+
+    // Trigger AI Vision preset scan inside User Request Portal
+    fireEvent.click(screen.getByRole('button', { name: /Flooded Causeway Photo/i }));
+    await waitFor(() => {
+      expect(screen.getByLabelText(/AI Vision Road Assessment Result/i)).toBeTruthy();
+      expect(screen.getByText(/FLOOD · EXTREME/i)).toBeTruthy();
     });
 
     const results = await axe.run(container, {

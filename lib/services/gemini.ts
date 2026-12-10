@@ -1,5 +1,10 @@
 import { GoogleGenAI } from '@google/genai';
 import {
+  geminiCopilotDirectiveSchema,
+  geminiSwarmReasoningSchema,
+  parseAiContract,
+} from '@/lib/ai/contract';
+import {
   CopilotDirectiveIntent,
   GeminiTelemetryStatus,
   LogisticsVehicle,
@@ -158,14 +163,7 @@ export async function enrichSwarmReasoning(params: {
       })),
     };
 
-    const parsed = await generateStructuredJson<{
-      refinedLogs?: Array<{
-        id: string;
-        reasoning: string;
-        counterfactual?: string;
-        confidence: number;
-      }>;
-    }>(
+    const rawParsed = await generateStructuredJson<unknown>(
       `Refine these supply chain logistics swarm agent traces concisely (<=28 words per reasoning, preserving exact IDs and numeric constraints):\n${JSON.stringify(
         contextPayload
       )}`,
@@ -190,7 +188,8 @@ export async function enrichSwarmReasoning(params: {
       }
     );
 
-    if (parsed && Array.isArray(parsed.refinedLogs)) {
+    const parsed = parseAiContract(geminiSwarmReasoningSchema, rawParsed);
+    if (parsed) {
       return { refinedLogs: parsed.refinedLogs, usedGemini: true };
     }
   } catch (err) {
@@ -225,12 +224,7 @@ export async function interpretCommanderDirective(params: {
 
   if (isGeminiConfigured()) {
     try {
-      const parsed = await generateStructuredJson<{
-        intent: CopilotDirectiveIntent;
-        targetHubId?: string;
-        explanation: string;
-        counterfactual: string;
-      }>(
+      const rawParsed = await generateStructuredJson<unknown>(
         `Classify this disaster logistics commander directive into one intent (INJECT_HAZARD, REPRIORITIZE_HUB, TRIGGER_SWARM_CYCLE, EXPLAIN_DECISION) and write a brief operational summary + counterfactual using this live state.\nDirective: "${params.directive}"\nHubs: ${params.hubs
           .map((h) => `${h.id}:${h.urgency}`)
           .join(', ')}\nHazards: ${params.hazards
@@ -259,6 +253,7 @@ export async function interpretCommanderDirective(params: {
         }
       );
 
+      const parsed = parseAiContract(geminiCopilotDirectiveSchema, rawParsed);
       if (parsed) {
         return {
           intent: parsed.intent,

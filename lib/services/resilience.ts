@@ -166,4 +166,5 @@ export const routeRateLimiter = new TokenBucketRateLimiter(40, 60_000);
 export const swarmRateLimiter = new TokenBucketRateLimiter(25, 60_000);
 export const copilotRateLimiter = new TokenBucketRateLimiter(20, 60_000);
 export const aiStatusRateLimiter = new TokenBucketRateLimiter(60, 60_000);
+export const visionRateLimiter = new TokenBucketRateLimiter(15, 60_000);
 

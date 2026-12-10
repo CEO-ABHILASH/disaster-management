@@ -4,9 +4,10 @@ import './globals.css';
 import { EmergencyProvider } from '@/context/EmergencyContext';
 import { Navbar } from '@/components/common/Navbar';
 import { OfflineBanner } from '@/components/common/OfflineBanner';
+import { ServiceWorkerRegistrar } from '@/components/common/ServiceWorkerRegistrar';
 
 export const viewport: Viewport = {
-  themeColor: '#090D16',
+  themeColor: '#020617',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -15,7 +16,8 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: 'RESQAI — Autonomous Emergency Response & Supply Chain Logistics Swarm',
   description:
-    'Multi-agent disaster relief logistics platform with deterministic guardrails, cold-chain prioritization, Gemini swarm reasoning, and Google Routes hazard avoidance.',
+    'Multi-agent disaster relief logistics platform with deterministic guardrails, cold-chain prioritization, Gemini swarm reasoning, and offline PWA resilience.',
+  manifest: '/manifest.webmanifest',
 };
 
 export default function RootLayout({
@@ -34,6 +36,7 @@ export default function RootLayout({
             Skip to Main Content
           </a>
           <OfflineBanner />
+          <ServiceWorkerRegistrar />
           <Navbar />
           <main id="main-content" className="flex-1 safe-pb">
             {children}

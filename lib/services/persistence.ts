@@ -1,3 +1,4 @@
+import { defaultLogisticsRepository } from '@/lib/repositories/logisticsRepository';
 import { AuditRecord, ReliefOrder } from '@/types';
 
 interface InMemorySwarmStore {
@@ -27,6 +28,8 @@ export async function persistSwarmSnapshot(params: {
   orders: ReliefOrder[];
   auditRecords: AuditRecord[];
 }): Promise<PersistenceResult> {
+  defaultLogisticsRepository.saveOrders(params.orders);
+  defaultLogisticsRepository.appendAuditRecords(params.auditRecords);
   memoryStore.orders = [...params.orders];
   memoryStore.auditRecords = [...params.auditRecords, ...memoryStore.auditRecords].slice(0, 120);
   memoryStore.lastUpdatedAt = new Date().toISOString();

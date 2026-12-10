@@ -159,6 +159,19 @@ export const Navbar: React.FC = () => {
             <Navigation className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>3D Tactical Map</span>
           </Link>
+
+          <Link
+            href="/trust"
+            aria-current={pathname === '/trust' ? 'page' : undefined}
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold font-mono whitespace-nowrap apple-spring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+              pathname === '/trust'
+                ? 'bg-emerald-700 text-white border border-emerald-400'
+                : 'text-emerald-200 hover:text-white hover:bg-slate-900'
+            }`}
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" aria-hidden="true" />
+            <span>Trust &amp; Guardrails</span>
+          </Link>
         </nav>
 
         <div className="flex items-center gap-1.5 shrink-0">
@@ -285,6 +298,16 @@ export const Navbar: React.FC = () => {
         >
           3D Tactical Map
         </Link>
+        <Link
+          href="/trust"
+          className={`px-3 py-1 rounded-full text-[11px] font-mono font-bold whitespace-nowrap border ${
+            pathname === '/trust'
+              ? 'bg-emerald-700 text-white border-emerald-400'
+              : 'bg-slate-900 text-emerald-200 border-slate-800'
+          }`}
+        >
+          Trust &amp; Guardrails
+        </Link>
       </nav>
 
       {/* Collapsible Mobile Menu Drawer */}
@@ -345,6 +368,14 @@ export const Navbar: React.FC = () => {
           >
             <Navigation className="w-4 h-4 text-cyan-300" aria-hidden="true" />
             <span>3D Tactical Map</span>
+          </Link>
+          <Link
+            href="/trust"
+            onClick={() => setMobileMenuOpen(false)}
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-mono font-bold text-emerald-200 hover:bg-slate-900"
+          >
+            <ShieldCheck className="w-4 h-4 text-emerald-300" aria-hidden="true" />
+            <span>Trust &amp; Guardrails</span>
           </Link>
         </nav>
       )}

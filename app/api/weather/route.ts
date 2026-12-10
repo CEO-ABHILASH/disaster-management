@@ -1,9 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { INITIAL_HAZARDS } from '@/data/logisticsData';
+import { withApiHandler } from '@/lib/api/handler';
 import { hazardSchema } from '@/lib/schemas/api';
 import {
-  extractClientIp,
   fetchWithRetry,
   TTLCache,
   weatherRateLimiter,
@@ -121,72 +121,34 @@ async function fetchWeatherSnapshot(
   return telemetry;
 }
 
-export async function GET(request: NextRequest) {
-  const ip = extractClientIp(request.headers);
-  const limit = weatherRateLimiter.consume(ip);
-  if (!limit.allowed) {
-    return NextResponse.json(
-      { error: 'Rate limit exceeded for weather telemetry.' },
-      { status: 429, headers: { 'Retry-After': String(Math.ceil(limit.resetAfterMs / 1000)) } }
+export const GET = withApiHandler(
+  queryCoordSchema,
+  async ({ data }) => {
+    const snapshot = await fetchWeatherSnapshot(data.lat, data.lng, INITIAL_HAZARDS);
+    return NextResponse.json(snapshot, { status: 200 });
+  },
+  {
+    method: 'GET',
+    rateLimiter: weatherRateLimiter,
+    rateLimitMessage: 'Rate limit exceeded for weather telemetry.',
+    validationMessage: 'Invalid coordinates supplied for weather telemetry.',
+  }
+);
+
+export const POST = withApiHandler(
+  postWeatherSchema,
+  async ({ data }) => {
+    const snapshot = await fetchWeatherSnapshot(
+      data.lat,
+      data.lng,
+      data.hazards ?? INITIAL_HAZARDS
     );
+    return NextResponse.json(snapshot, { status: 200 });
+  },
+  {
+    method: 'POST',
+    rateLimiter: weatherRateLimiter,
+    rateLimitMessage: 'Rate limit exceeded for weather telemetry.',
+    validationMessage: 'Invalid weather request payload.',
   }
-
-  const { searchParams } = new URL(request.url);
-  const parsed = queryCoordSchema.safeParse({
-    lat: searchParams.get('lat') ?? undefined,
-    lng: searchParams.get('lng') ?? undefined,
-  });
-
-  if (!parsed.success) {
-    return NextResponse.json(
-      {
-        error: 'Invalid coordinates supplied for weather telemetry.',
-        details: parsed.error.flatten(),
-      },
-      { status: 400 }
-    );
-  }
-
-  const snapshot = await fetchWeatherSnapshot(
-    parsed.data.lat,
-    parsed.data.lng,
-    INITIAL_HAZARDS
-  );
-  return NextResponse.json(snapshot, { status: 200 });
-}
-
-export async function POST(request: NextRequest) {
-  const ip = extractClientIp(request.headers);
-  const limit = weatherRateLimiter.consume(ip);
-  if (!limit.allowed) {
-    return NextResponse.json(
-      { error: 'Rate limit exceeded for weather telemetry.' },
-      { status: 429, headers: { 'Retry-After': String(Math.ceil(limit.resetAfterMs / 1000)) } }
-    );
-  }
-
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Malformed JSON body.' }, { status: 400 });
-  }
-
-  const parsed = postWeatherSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      {
-        error: 'Invalid weather request payload.',
-        details: parsed.error.flatten(),
-      },
-      { status: 400 }
-    );
-  }
-
-  const snapshot = await fetchWeatherSnapshot(
-    parsed.data.lat,
-    parsed.data.lng,
-    parsed.data.hazards ?? INITIAL_HAZARDS
-  );
-  return NextResponse.json(snapshot, { status: 200 });
-}
+);

@@ -15,6 +15,7 @@ import {
   INITIAL_SUPPLIERS,
   INITIAL_VEHICLES,
 } from '@/data/logisticsData';
+import { sanitizeApiErrorMessage } from '@/lib/api/guard';
 import {
   aiStatusRateLimiter,
   copilotRateLimiter,
@@ -24,7 +25,7 @@ import {
 } from '@/lib/services/resilience';
 import { isRouteIntersectingHazard } from '@/lib/tools/hazards';
 
-describe('API Security, Validation, Rate Limiting & Caching', () => {
+describe('API Guard, Validation, Payload Limits, Rate Limiting & Error Sanitization', () => {
   beforeEach(() => {
     weatherRateLimiter.reset();
     routeRateLimiter.reset();
@@ -34,19 +35,40 @@ describe('API Security, Validation, Rate Limiting & Caching', () => {
     vi.restoreAllMocks();
   });
 
-  it('rejects malformed coordinates and payloads with HTTP 400 across all API routes', async () => {
+  it('rejects malformed coordinates, invalid query params, bad JSON, wrong Content-Type, and oversized payloads', async () => {
     const badWeatherGet = await weatherGet(
       new NextRequest('http://localhost:3000/api/weather?lat=199&lng=78.4')
     );
     expect(badWeatherGet.status).toBe(400);
+    expect(badWeatherGet.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(badWeatherGet.headers.get('Cache-Control')).toContain('no-store');
 
     const badWeatherPost = await weatherPost(
       new NextRequest('http://localhost:3000/api/weather', {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: '{invalid-json',
       })
     );
     expect(badWeatherPost.status).toBe(400);
+
+    const wrongContentType = await routesPost(
+      new NextRequest('http://localhost:3000/api/routes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: 'not json',
+      })
+    );
+    expect(wrongContentType.status).toBe(415);
+
+    const oversizedPayload = await swarmPost(
+      new NextRequest('http://localhost:3000/api/swarm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ padding: 'x'.repeat(600 * 1024) }),
+      })
+    );
+    expect(oversizedPayload.status).toBe(413);
 
     const badRoutePost = await routesPost(
       new NextRequest('http://localhost:3000/api/routes', {
@@ -91,6 +113,27 @@ describe('API Security, Validation, Rate Limiting & Caching', () => {
     expect(badAiStatusGet.status).toBe(400);
   });
 
+  it('sanitizes error messages so local file paths and environment secrets never leak', () => {
+    const prevKey = process.env.GEMINI_API_KEY;
+    process.env.GEMINI_API_KEY = 'TEST-SECRET-TOKEN-VALUE-9999';
+
+    const cleaned = sanitizeApiErrorMessage(
+      new Error(
+        'Failure at C:\\Users\\Dev\\secret.ts with key TEST-SECRET-TOKEN-VALUE-9999'
+      )
+    );
+    expect(cleaned).not.toContain('TEST-SECRET-TOKEN-VALUE-9999');
+    expect(cleaned).not.toContain('C:\\Users\\Dev');
+    expect(cleaned).toContain('[REDACTED]');
+    expect(cleaned).toContain('[path]');
+
+    if (prevKey === undefined) {
+      delete process.env.GEMINI_API_KEY;
+    } else {
+      process.env.GEMINI_API_KEY = prevKey;
+    }
+  });
+
   it('caches Open-Meteo weather responses and serves fallback gracefully when upstream fails', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
       new Response(JSON.stringify(weatherSample), {
@@ -111,7 +154,6 @@ describe('API Security, Validation, Rate Limiting & Caching', () => {
     expect(firstJson.source).toBe('OPEN_METEO_LIVE');
     expect(firstJson.cacheHit).toBe(false);
 
-    // Second identical call should hit TTL cache without triggering fetch
     const secondRes = await weatherPost(
       new NextRequest('http://localhost:3000/api/weather', {
         method: 'POST',
@@ -123,7 +165,6 @@ describe('API Security, Validation, Rate Limiting & Caching', () => {
     expect(secondJson.cacheHit).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    // Uncached coordinates with offline error triggers deterministic fallback
     fetchMock.mockRejectedValue(new Error('Upstream timeout'));
     const fallbackRes = await weatherPost(
       new NextRequest('http://localhost:3000/api/weather', {

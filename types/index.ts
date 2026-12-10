@@ -128,7 +128,8 @@ export interface ReliefOrder {
     | 'IN_TRANSIT'
     | 'REROUTED'
     | 'DELIVERED'
-    | 'REJECTED_BY_GUARDRAIL';
+    | 'REJECTED_BY_GUARDRAIL'
+    | 'CANCELLED';
   routeSafetyScore: number;
   isColdChain: boolean;
   spoilageMinutesRemaining: number;
@@ -248,6 +249,26 @@ export interface CopilotResponse {
   counterfactual: string;
   source: 'GEMINI_SWARM_AI' | 'DETERMINISTIC_SWARM_ENGINE';
   swarmResult?: SwarmCycleResult;
+}
+
+export type VisionPresetId =
+  | 'FLOODED_CAUSEWAY'
+  | 'BLOCKED_DEBRIS'
+  | 'CLEAR_CORRIDOR';
+
+export interface VisionHazardAssessment {
+  hazardType: WeatherHazardZone['type'] | 'CLEAR';
+  severity: 'EXTREME' | 'HIGH' | 'MODERATE' | 'LOW';
+  passableForHeavyTruck: boolean;
+  recommendedVehicleType:
+    | 'ALL_TERRAIN_VAN'
+    | 'HEAVY_TRUCK'
+    | 'MEDICAL_COLD_CHAIN';
+  estimatedWaterDepthCm: number;
+  confidence: number;
+  tacticalSummary: string;
+  source: 'GEMINI_VISION_AI' | 'DETERMINISTIC_VISION_FALLBACK';
+  model: string;
 }
 
 export interface GeminiTelemetryStatus {

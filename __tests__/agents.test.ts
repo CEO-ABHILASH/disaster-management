@@ -8,6 +8,7 @@ import {
 } from '@/data/logisticsData';
 import {
   isRouteIntersectingHazard,
+  matchBestSupplier,
   runAutonomousSwarmCycle,
 } from '@/lib/agents/swarmEngine';
 import { LogisticsVehicle, ReliefHub, SupplierWarehouse, WeatherHazardZone } from '@/types';
@@ -151,5 +152,18 @@ describe('4-Agent Collaborative Swarm & ROUTE_VETO Negotiation', () => {
       expect(isRouteIntersectingHazard(veh.currentRoute, result.hazards)).toBe(false);
     }
     expect(result.agentLogs.some((l) => l.eventType === 'ROUTE_VETO')).toBe(true);
+  });
+
+  it('calculates split-warehouse allocation when no single depot holds total requested stock', () => {
+    const splitMatch = matchBestSupplier(
+      INITIAL_RELIEF_HUBS[0],
+      'GENERATORS',
+      80,
+      INITIAL_SUPPLIERS,
+      INITIAL_HAZARDS
+    );
+    expect(splitMatch.splits.length).toBeGreaterThanOrEqual(2);
+    const totalAllocated = splitMatch.splits.reduce((sum, s) => sum + s.quantity, 0);
+    expect(totalAllocated).toBe(80);
   });
 });

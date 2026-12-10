@@ -24,6 +24,11 @@ import { GET as aiStatusGet } from '@/app/api/ai-status/route';
 import { GET as healthGet } from '@/app/api/health/route';
 import { runAutonomousSwarmCycle } from '@/lib/agents/swarmEngine';
 import {
+  geminiCopilotDirectiveSchema,
+  geminiSwarmReasoningSchema,
+  parseAiContract,
+} from '@/lib/ai/contract';
+import {
   enrichSwarmReasoning,
   GEMINI_MODEL_ID,
   getGeminiTelemetryStatus,
@@ -186,5 +191,19 @@ describe('Google AI Studio (GEMINI_API_KEY) Integration, Health Telemetry & Secr
 
     expect(fallback.source).toBe('DETERMINISTIC_SWARM_ENGINE');
     expect(fallback.intent).toBe('EXPLAIN_DECISION');
+  });
+
+  it('rejects malformed Gemini JSON responses via zod AI contracts without crashing', () => {
+    const badReasoning = parseAiContract(geminiSwarmReasoningSchema, {
+      refinedLogs: [{ id: 'L1', confidence: 4.5 }], // invalid confidence > 1 and missing reasoning
+    });
+    expect(badReasoning).toBeNull();
+
+    const badDirective = parseAiContract(geminiCopilotDirectiveSchema, {
+      intent: 'UNSUPPORTED_ACTION',
+      explanation: 'Invalid intent test',
+      counterfactual: 'None',
+    });
+    expect(badDirective).toBeNull();
   });
 });

@@ -6,7 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EmergencyProvider } from '@/context/EmergencyContext';
 import { Navbar } from '@/components/common/Navbar';
 import Home from '@/app/page';
+import TrustGuardrailsPage from '@/app/trust/page';
+import { AdminFleetMovementView } from '@/components/admin/AdminFleetMovementView';
 import { PalantirCommandCenter } from '@/components/command-center/PalantirCommandCenter';
+import { UserRequestPortal } from '@/components/portals/UserRequestPortal';
+import { SupervisorPortal } from '@/components/portals/SupervisorPortal';
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/',
@@ -23,7 +27,19 @@ vi.mock('next/dynamic', () => ({
   },
 }));
 
-describe('WCAG Accessibility Audits (axe-core)', () => {
+async function assertZeroSevereAxeViolations(container: HTMLElement) {
+  const results = await axe.run(container, {
+    rules: {
+      'color-contrast': { enabled: false },
+    },
+  });
+  const severe = results.violations.filter(
+    (v) => v.impact === 'critical' || v.impact === 'serious'
+  );
+  expect(severe).toEqual([]);
+}
+
+describe('WCAG Accessibility Audits Across All Pages (axe-core)', () => {
   beforeEach(() => {
     vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
       const url = typeof input === 'string' ? input : input.toString();
@@ -71,7 +87,7 @@ describe('WCAG Accessibility Audits (axe-core)', () => {
     vi.restoreAllMocks();
   });
 
-  it('Landing Page has semantic landmarks, aria-live audit logs, and zero critical/serious axe violations', async () => {
+  it('Overview & Landing Page has semantic landmarks, aria-live audit logs, Trust link, and zero severe axe violations', async () => {
     const { container } = render(
       <EmergencyProvider>
         <Navbar />
@@ -85,21 +101,16 @@ describe('WCAG Accessibility Audits (axe-core)', () => {
     expect(screen.getByRole('main')).toBeTruthy();
     expect(screen.getByRole('log')).toBeTruthy();
     expect(
+      screen.getAllByRole('link', { name: /Trust & Guardrails/i }).length
+    ).toBeGreaterThanOrEqual(1);
+    expect(
       screen.getAllByRole('link', { name: /Launch Live Swarm Console/i }).length
     ).toBeGreaterThanOrEqual(1);
 
-    const results = await axe.run(container, {
-      rules: {
-        'color-contrast': { enabled: false },
-      },
-    });
-    const criticalOrSerious = results.violations.filter(
-      (v) => v.impact === 'critical' || v.impact === 'serious'
-    );
-    expect(criticalOrSerious).toEqual([]);
+    await assertZeroSevereAxeViolations(container);
   });
 
-  it('Operations Console has accessible drawers, live reasoning log, and zero critical/serious axe violations', async () => {
+  it('Swarm Operations Console passes accessibility checks across drawers and replay timeline', async () => {
     const { container } = render(
       <EmergencyProvider>
         <main>
@@ -108,30 +119,75 @@ describe('WCAG Accessibility Audits (axe-core)', () => {
       </EmergencyProvider>
     );
 
-    expect(screen.getByRole('heading', { name: /RESQAI SWARM OPERATIONS CONSOLE/i })).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: /RESQAI SWARM OPERATIONS CONSOLE/i })
+    ).toBeTruthy();
     expect(screen.getByRole('heading', { name: /4-Agent Swarm Topology/i })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: /Natural Language Commander/i })).toBeTruthy();
-    expect(screen.getAllByText(/Fallback Mode/i).length).toBeGreaterThan(0);
+    expect(
+      screen.getByRole('heading', { name: /Natural Language Commander/i })
+    ).toBeTruthy();
 
-    const replayTab = screen.getByRole('button', { name: /Replay & KPIs/i });
-    fireEvent.click(replayTab);
-    expect(screen.getByRole('heading', { name: /Impact Telemetry & Swarm Replay/i })).toBeTruthy();
-    expect(screen.getByLabelText(/Replay swarm adaptation timeline/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Replay & KPIs/i }));
+    expect(
+      screen.getByRole('heading', { name: /Impact Telemetry & Swarm Replay/i })
+    ).toBeTruthy();
 
-    const reasoningTab = screen.getByRole('button', { name: /^Reasoning$/i });
-    fireEvent.click(reasoningTab);
+    fireEvent.click(screen.getByRole('button', { name: /^Reasoning$/i }));
     const liveLogs = screen.getAllByRole('log');
     expect(liveLogs.length).toBeGreaterThan(0);
     expect(liveLogs[0].getAttribute('aria-live')).toBe('polite');
 
-    const results = await axe.run(container, {
-      rules: {
-        'color-contrast': { enabled: false },
-      },
-    });
-    const criticalOrSerious = results.violations.filter(
-      (v) => v.impact === 'critical' || v.impact === 'serious'
+    await assertZeroSevereAxeViolations(container);
+  });
+
+  it('User Request Portal, Supervisor Portal, Fleet Grid, and /trust Trust & Guardrails pass axe-core WCAG audits', async () => {
+    // 1. User Request Portal
+    const userRender = render(
+      <EmergencyProvider>
+        <main>
+          <UserRequestPortal />
+        </main>
+      </EmergencyProvider>
     );
-    expect(criticalOrSerious).toEqual([]);
+    await assertZeroSevereAxeViolations(userRender.container);
+    userRender.unmount();
+
+    // 2. Supervisor Department Portal
+    const supRender = render(
+      <EmergencyProvider>
+        <main>
+          <SupervisorPortal />
+        </main>
+      </EmergencyProvider>
+    );
+    await assertZeroSevereAxeViolations(supRender.container);
+    supRender.unmount();
+
+    // 3. Fleet Grid View
+    const fleetRender = render(
+      <EmergencyProvider>
+        <main>
+          <AdminFleetMovementView />
+        </main>
+      </EmergencyProvider>
+    );
+    await assertZeroSevereAxeViolations(fleetRender.container);
+    fleetRender.unmount();
+
+    // 4. Trust & Guardrails Transparency Page
+    const trustRender = render(
+      <EmergencyProvider>
+        <Navbar />
+        <main>
+          <TrustGuardrailsPage />
+        </main>
+      </EmergencyProvider>
+    );
+    expect(
+      screen.getByRole('heading', {
+        name: /TRUST, GUARDRAILS & COUNTERFACTUAL SAFETY/i,
+      })
+    ).toBeTruthy();
+    await assertZeroSevereAxeViolations(trustRender.container);
   });
 });

@@ -95,6 +95,7 @@ export const orderSchema = z.object({
     'REROUTED',
     'DELIVERED',
     'REJECTED_BY_GUARDRAIL',
+    'CANCELLED',
   ]),
   routeSafetyScore: z.number().min(0).max(100),
   isColdChain: z.boolean().default(false),
@@ -135,3 +136,19 @@ export const fieldRequestSchema = z.object({
   urgency: z.enum(['CRITICAL', 'HIGH', 'MODERATE']),
   notes: z.string().min(4, 'Add situational details (min 4 chars)').max(400),
 });
+
+export const visionRequestSchema = z
+  .object({
+    imageBase64: z.string().min(16).max(2_800_000).optional(),
+    mimeType: z
+      .enum(['image/jpeg', 'image/png', 'image/webp'])
+      .default('image/jpeg'),
+    presetId: z
+      .enum(['FLOODED_CAUSEWAY', 'BLOCKED_DEBRIS', 'CLEAR_CORRIDOR'])
+      .optional(),
+    locationLabel: z.string().max(120).optional(),
+    useGeminiAI: z.boolean().optional(),
+  })
+  .refine((v) => Boolean(v.imageBase64 || v.presetId), {
+    message: 'Provide either an imageBase64 payload or a sample presetId.',
+  });
