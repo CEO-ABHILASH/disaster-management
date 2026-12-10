@@ -21,8 +21,6 @@ body {
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  -webkit-touch-callout: none;
-  user-select: none;
 }
 
 .glass-surface {
@@ -163,73 +161,6 @@ button, input, optgroup, select, textarea, a, p, span {
   animation: beacon-glow 2s ease-in-out infinite;
 }
 
-/* MapLibre GL Essential Layout & Marker Rules */
-.maplibregl-map {
-  font: 12px/20px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  position: relative !important;
-  z-index: 0 !important;
-  contain: paint;
-  overflow: hidden !important;
-  width: 100% !important;
-  height: 100% !important;
-}
-
-.maplibregl-canvas-container {
-  width: 100% !important;
-  height: 100% !important;
-  position: absolute !important;
-  inset: 0 !important;
-}
-
-.maplibregl-canvas {
-  position: absolute !important;
-  top: 0 !important;
-  left: 0 !important;
-  width: 100% !important;
-  height: 100% !important;
-  outline: none;
-}
-
-.maplibregl-marker {
-  position: absolute !important;
-  top: 0 !important;
-  left: 0 !important;
-  will-change: transform;
-  z-index: 10;
-}
-
-.maplibregl-ctrl-top-right {
-  position: absolute !important;
-  top: 1rem !important;
-  right: 1rem !important;
-  z-index: 15 !important;
-  display: flex !important;
-  flex-direction: column !important;
-  gap: 0.5rem !important;
-}
-
-.maplibregl-ctrl-bottom-right {
-  position: absolute !important;
-  bottom: 0.5rem !important;
-  right: 0.5rem !important;
-  z-index: 15 !important;
-}
-
-.maplibregl-ctrl-bottom-left {
-  position: absolute !important;
-  bottom: 0.5rem !important;
-  left: 0.5rem !important;
-  z-index: 15 !important;
-}
-
-.maplibregl-ctrl-group {
-  background: #0f172a !important;
-  border: 1px solid #334155 !important;
-  border-radius: 0.75rem !important;
-  overflow: hidden !important;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5) !important;
-}
-
 .leaflet-control-attribution {
   font-size: 10px !important;
   background: rgba(15, 23, 42, 0.85) !important;
@@ -243,47 +174,14 @@ button, input, optgroup, select, textarea, a, p, span {
   color: #38bdf8 !important;
 }
 
-.maplibregl-ctrl-group button {
-  background-color: #0f172a !important;
-  border: 0 !important;
-  border-bottom: 1px solid #1e293b !important;
-  color: #94a3b8 !important;
-  width: 32px !important;
-  height: 32px !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  cursor: pointer !important;
-  transition: background-color 0.15s, color 0.15s !important;
-}
-
-.maplibregl-ctrl-group button:last-child {
-  border-bottom: 0 !important;
-}
-
-.maplibregl-ctrl-group button:hover {
-  background-color: #1e293b !important;
-  color: #f8fafc !important;
-}
-
-.maplibregl-ctrl-attrib {
-  font-size: 10px !important;
-  background: rgba(15, 23, 42, 0.85) !important;
-  color: #64748b !important;
-  padding: 3px 8px !important;
-  border-radius: 6px !important;
-  border: 1px solid rgba(51, 65, 85, 0.5) !important;
-  backdrop-filter: blur(6px) !important;
-  margin: 0 !important;
-}
-
-.maplibregl-ctrl-attrib a {
-  color: #38bdf8 !important;
-  text-decoration: none !important;
-}
-
-.maplibregl-ctrl-attrib a:hover {
-  text-decoration: underline !important;
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee,
+  .radar-sweep-anim,
+  .beacon-glow-anim,
+  .tactical-pulse-ring,
+  .tactical-siren-flash {
+    animation: none !important;
+  }
 }
 
 /* Palantir Command Ticker Marquee */

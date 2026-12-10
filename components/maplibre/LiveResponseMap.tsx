@@ -160,6 +160,15 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
       vehicleMarkers.clear();
       tileLayerRef.current?.remove();
       tileLayerRef.current = null;
+      hazardGroupRef.current?.clearLayers();
+      blockedRouteGroupRef.current?.clearLayers();
+      safeRouteGroupRef.current?.clearLayers();
+      hazardGroupRef.current = null;
+      blockedRouteGroupRef.current = null;
+      safeRouteGroupRef.current = null;
+      if (typeof map.off === 'function') {
+        map.off();
+      }
       map.remove();
       mapInstanceRef.current = null;
     };

@@ -1,10 +1,14 @@
 /** @type {import('next').NextConfig} */
+const isDev = process.env.NODE_ENV !== 'production';
+
 const CSP_HEADER = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  isDev
+    ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
+    : "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://server.arcgisonline.com",
-  "connect-src 'self' https://api.open-meteo.com https://generativelanguage.googleapis.com https://routes.googleapis.com https://api.openrouteservice.org https://firestore.googleapis.com",
+  "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://server.arcgisonline.com",
+  "connect-src 'self' https://api.open-meteo.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://server.arcgisonline.com https://generativelanguage.googleapis.com https://routes.googleapis.com https://api.openrouteservice.org https://firestore.googleapis.com",
   "font-src 'self' data:",
   "frame-ancestors 'none'",
 ].join('; ');

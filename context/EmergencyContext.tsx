@@ -189,6 +189,7 @@ export const EmergencyProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const routeStepRef = useRef<Record<string, number>>({});
+  const watchdogSecRef = useRef<number>(15);
   const stateRef = useRef({ suppliers, hubs, vehicles, hazards, orders });
   useEffect(() => {
     stateRef.current = { suppliers, hubs, vehicles, hazards, orders };
@@ -205,7 +206,10 @@ export const EmergencyProvider: React.FC<{ children: React.ReactNode }> = ({
   const toggleAutoSwarm = useCallback(() => {
     setAutoSwarmActive((prev) => {
       const next = !prev;
-      if (next) setWatchdogCountdownSec(15);
+      if (next) {
+        watchdogSecRef.current = 15;
+        setWatchdogCountdownSec(15);
+      }
       return next;
     });
   }, []);
@@ -1082,29 +1086,34 @@ export const EmergencyProvider: React.FC<{ children: React.ReactNode }> = ({
     if (!autoSwarmActive || isOffline) return;
 
     const timer = setInterval(() => {
-      setWatchdogCountdownSec((prev) => {
-        if (prev > 1) return prev - 1;
+      const nextTick = watchdogSecRef.current - 1;
+      if (nextTick > 0) {
+        watchdogSecRef.current = nextTick;
+        setWatchdogCountdownSec(nextTick);
+        return;
+      }
 
-        const snapshot = stateRef.current;
-        const sweep = runAutonomousWatchdogSweep({
-          vehicles: snapshot.vehicles,
-          orders: snapshot.orders,
-          hubs: snapshot.hubs,
-          hazards: snapshot.hazards,
-        });
+      watchdogSecRef.current = 15;
+      setWatchdogCountdownSec(15);
 
-        if (sweep.reroutedVehicleIds.length > 0) {
-          setVehicles(sweep.vehicles);
-          setOrders(sweep.orders);
-          setSwarmLogs((l) => [...sweep.logs, ...l].slice(0, 60));
-          setAuditRecords((a) => [...sweep.audits, ...a].slice(0, 60));
-        }
-
-        if (sweep.shouldTriggerDispatch && !isSwarmRunning) {
-          void runSwarmCycle('ROUTINE_CYCLE');
-        }
-        return 15;
+      const snapshot = stateRef.current;
+      const sweep = runAutonomousWatchdogSweep({
+        vehicles: snapshot.vehicles,
+        orders: snapshot.orders,
+        hubs: snapshot.hubs,
+        hazards: snapshot.hazards,
       });
+
+      if (sweep.reroutedVehicleIds.length > 0) {
+        setVehicles(sweep.vehicles);
+        setOrders(sweep.orders);
+        setSwarmLogs((l) => [...sweep.logs, ...l].slice(0, 60));
+        setAuditRecords((a) => [...sweep.audits, ...a].slice(0, 60));
+      }
+
+      if (sweep.shouldTriggerDispatch && !isSwarmRunning) {
+        void runSwarmCycle('ROUTINE_CYCLE');
+      }
     }, 1000);
 
     return () => clearInterval(timer);

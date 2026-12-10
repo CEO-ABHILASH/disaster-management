@@ -8,7 +8,14 @@ export function cn(...inputs: ClassValue[]) {
 export function formatTimestamp(isoString: string): string {
   try {
     const date = new Date(isoString);
-    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+    if (Number.isNaN(date.getTime())) return isoString;
+    return date.toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+      timeZone: 'UTC',
+    });
   } catch {
     return isoString;
   }
@@ -17,7 +24,14 @@ export function formatTimestamp(isoString: string): string {
 export function formatDate(isoString: string): string {
   try {
     const date = new Date(isoString);
-    return date.toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    if (Number.isNaN(date.getTime())) return isoString;
+    return date.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'UTC',
+    });
   } catch {
     return isoString;
   }

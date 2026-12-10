@@ -17,6 +17,18 @@ RESQAI separates **deterministic optimization & safety guardrails** (`lib/tools/
 
 ---
 
+## Problem Statement Alignment Matrix
+
+| Evaluation Requirement | Implementation Modules | Live Behavior & Verification |
+| --- | --- | --- |
+| **Continuous Weather & Fleet Telemetry** | `app/api/weather/route.ts`, `lib/agents/watchdog.ts`, `context/EmergencyContext.tsx` | Polls Open-Meteo with TTL cache & offline fallback; 15s `AUTO-SWARM` watchdog sweeps moving convoys & animates directional markers (`requestAnimationFrame`). |
+| **Regional Supplier Inventory Matching & Split-Fulfillment** | `lib/tools/allocation.ts`, `lib/agents/swarmEngine.ts` | Ranks safe depots by proximity, stock health, and cold-chain thermal TTL; auto-splits large deficits across top 2 safe warehouses. |
+| **Hazard Corridor Avoidance & Google Routes API** | `lib/tools/hazards.ts`, `lib/openRouteService.ts`, `app/api/routes/route.ts` | Detects `WeatherHazardZone` intersections, issues explicit `ROUTE_VETO`, queries Google Routes API (`GOOGLE_MAPS_API_KEY`) with OpenRouteService + geometric detour fallback. |
+| **Autonomous Multi-Agent Coordination & Closed-Loop Delivery** | `lib/agents/swarmEngine.ts`, `lib/agents/deliveryCompletion.ts`, `lib/models/stateMachine.ts` | Executes 4-agent handoffs, enforces deterministic guardrails (`lib/tools/guardrail.ts`), and auto-transitions arriving convoys to `DELIVERED` reducing hub deficits. |
+| **Security, Testing & WCAG Accessibility** | `next.config.mjs`, `lib/api/handler.ts`, `lib/schemas/api.ts`, `__tests__/*` | Strict CSP, HSTS, server-only keys, bounded Zod schemas, token-bucket `429` limits, 8 Vitest suites + V8 coverage, and `axe-core` WCAG checks across all 6 routes. |
+
+---
+
 ## 7 Flagship Features
 
 1. **Interactive 4-Agent Swarm Topology HUD (`SwarmTopologyHUD.tsx`)** — Animated handoffs, `ROUTE_VETO` negotiation indicators, per-agent latency badges, and click-to-filter map highlighting.
