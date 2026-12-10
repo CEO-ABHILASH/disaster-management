@@ -212,7 +212,8 @@ describe('Leaflet Map Switcher, Animated Vehicle Bearings & Dual Portals', () =>
       attribution: 'Esri World Imagery',
     });
 
-    const policeVeh = INITIAL_VEHICLES.find((v) => v.type === 'POLICE_ESCORT')!;
+    const policeVeh = INITIAL_VEHICLES.find((v) => v.type === 'POLICE_ESCORT');
+    if (!policeVeh) throw new Error('Expected POLICE_ESCORT seed vehicle');
     const policeHtml = buildVehicleMarkerInnerHtml({
       vehicle: policeVeh,
       bearing: 92,
@@ -222,11 +223,14 @@ describe('Leaflet Map Switcher, Animated Vehicle Bearings & Dual Portals', () =>
     expect(policeHtml).toContain('rotate(92deg)');
     expect(policeHtml).toContain('ESCORT CLEAR');
 
+    const firstCity = CITIES_DATA[0];
+    if (!firstCity) throw new Error('Expected CITIES_DATA[0] seed');
+
     // 4. Interactive style mode switcher & speed buttons on Leaflet LiveResponseMap
     const onStyleChange = vi.fn();
     render(
       <LiveResponseMap
-        selectedCity={CITIES_DATA[0]}
+        selectedCity={firstCity}
         suppliers={INITIAL_SUPPLIERS}
         hubs={INITIAL_RELIEF_HUBS}
         hazards={INITIAL_HAZARDS}
@@ -250,19 +254,19 @@ describe('Leaflet Map Switcher, Animated Vehicle Bearings & Dual Portals', () =>
       />
     );
 
-    const satBtn = screen.getByRole('button', { name: 'Satellite' });
-    const normBtn = screen.getByRole('button', { name: 'Normal' });
-    const darkBtn = screen.getByRole('button', { name: 'Tactical Dark' });
+    const satBtn = screen.getByRole('tab', { name: 'Satellite' });
+    const normBtn = screen.getByRole('tab', { name: 'Normal' });
+    const darkBtn = screen.getByRole('tab', { name: 'Tactical Dark' });
 
     fireEvent.click(satBtn);
-    expect(satBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(satBtn.getAttribute('aria-selected')).toBe('true');
     expect(onStyleChange).toHaveBeenCalledWith('satellite');
     expect(
       mockTileLayerCalls.some((c) => c.url === ESRI_WORLD_IMAGERY_TILE_URL)
     ).toBe(true);
 
     fireEvent.click(normBtn);
-    expect(normBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(normBtn.getAttribute('aria-selected')).toBe('true');
     expect(onStyleChange).toHaveBeenCalledWith('normal');
     expect(
       mockTileLayerCalls.some(
@@ -271,7 +275,7 @@ describe('Leaflet Map Switcher, Animated Vehicle Bearings & Dual Portals', () =>
     ).toBe(true);
 
     fireEvent.click(darkBtn);
-    expect(darkBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(darkBtn.getAttribute('aria-selected')).toBe('true');
     expect(
       mockTileLayerCalls.some(
         (c) =>
@@ -377,7 +381,10 @@ describe('Leaflet Map Switcher, Animated Vehicle Bearings & Dual Portals', () =>
     );
 
     expect(screen.getByText('Delivering')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'POLICE ESCORT' })).toBeTruthy();
+    const policeTab = screen.getByRole('tab', { name: 'POLICE ESCORT' });
+    expect(policeTab).toBeTruthy();
+    fireEvent.click(policeTab);
+    expect(policeTab.getAttribute('aria-selected')).toBe('true');
     expect(screen.getByText(String(INITIAL_VEHICLES.length))).toBeTruthy();
   });
 });

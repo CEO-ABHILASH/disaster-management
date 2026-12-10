@@ -18,7 +18,9 @@ export function findIntersectingHazards(
 
   const matched = new Map<string, WeatherHazardZone>();
   if (waypoints.length === 1) {
-    const pt = { lat: waypoints[0][1], lng: waypoints[0][0] };
+    const first = waypoints[0];
+    if (!first) return [];
+    const pt = { lat: first[1], lng: first[0] };
     for (const hazard of hazards) {
       if (haversineDistanceKm(pt, hazard) <= hazard.radiusKm) {
         matched.set(hazard.id, hazard);
@@ -28,11 +30,14 @@ export function findIntersectingHazards(
   }
 
   for (let i = 0; i < waypoints.length - 1; i++) {
+    const startPt = waypoints[i];
+    const endPt = waypoints[i + 1];
+    if (!startPt || !endPt) continue;
     for (const hazard of hazards) {
       const dist = pointToSegmentDistanceKm(
         { lat: hazard.lat, lng: hazard.lng },
-        waypoints[i],
-        waypoints[i + 1]
+        startPt,
+        endPt
       );
       if (dist <= hazard.radiusKm) {
         matched.set(hazard.id, hazard);
@@ -65,11 +70,14 @@ export function computeRouteSafetyScore(
 
   let minRatio = Infinity;
   for (let i = 0; i < waypoints.length - 1; i++) {
+    const startPt = waypoints[i];
+    const endPt = waypoints[i + 1];
+    if (!startPt || !endPt) continue;
     for (const hazard of hazards) {
       const dist = pointToSegmentDistanceKm(
         { lat: hazard.lat, lng: hazard.lng },
-        waypoints[i],
-        waypoints[i + 1]
+        startPt,
+        endPt
       );
       const ratio = dist / Math.max(0.25, hazard.radiusKm);
       if (ratio < minRatio) minRatio = ratio;
@@ -149,17 +157,20 @@ export function computeSafeDetourWaypoints(
     safeCandidates.sort(
       (p1, p2) => calculateRouteDistanceKm(p1) - calculateRouteDistanceKm(p2)
     );
-    return safeCandidates[0];
+    return safeCandidates[0] ?? direct;
   }
 
   let refined: [number, number][] = [...direct];
   for (let pass = 0; pass < 4; pass++) {
-    const nextPath: [number, number][] = [refined[0]];
+    const startRefined = refined[0];
+    if (!startRefined) break;
+    const nextPath: [number, number][] = [startRefined];
     let changed = false;
 
     for (let i = 0; i < refined.length - 1; i++) {
       const segStart = refined[i];
       const segEnd = refined[i + 1];
+      if (!segStart || !segEnd) continue;
       const segHits = findIntersectingHazards([segStart, segEnd], hazards);
 
       if (segHits.length === 0) {
@@ -169,6 +180,10 @@ export function computeSafeDetourWaypoints(
 
       changed = true;
       const targetHazard = segHits[0];
+      if (!targetHazard) {
+        nextPath.push(segEnd);
+        continue;
+      }
       let bestSeg: [number, number][] | null = null;
       let bestScore = Infinity;
 

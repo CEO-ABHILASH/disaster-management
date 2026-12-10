@@ -9,6 +9,7 @@ import {
 import { calculateRouteDistanceKm, haversineDistanceKm } from './geo';
 import { computeRouteSafetyScore, computeSafeDetourWaypoints } from './hazards';
 
+/** Candidate vehicle dispatch pairing and computed safe corridor metrics. */
 export interface VehicleAssignmentCandidate {
   vehicle: LogisticsVehicle;
   route: [number, number][];
@@ -91,7 +92,7 @@ export function selectBestVehicleForOrder(
   });
 
   scored.sort((a, b) => b.score - a.score);
-  return scored[0];
+  return scored[0] ?? null;
 }
 
 /**

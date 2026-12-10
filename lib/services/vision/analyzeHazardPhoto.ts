@@ -6,6 +6,7 @@ import {
 import { GEMINI_MODEL_ID, isGeminiConfigured } from '@/lib/services/gemini';
 import { VisionHazardAssessment, VisionPresetId } from '@/types';
 
+/** Input options for {@link analyzeHazardPhoto} multimodal road hazard inspection. */
 export interface AnalyzeHazardPhotoInput {
   imageBase64?: string;
   mimeType?: 'image/jpeg' | 'image/png' | 'image/webp';

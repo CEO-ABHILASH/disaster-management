@@ -83,8 +83,10 @@ describe('Domain Solvers: Geospatial, Cold-Chain Allocation & Guardrails', () =>
   });
 
   it('enforces hard deterministic guardrails against extreme hazards, capacity overflow, and expired TTL', () => {
+    const seedSup = INITIAL_SUPPLIERS[2];
+    if (!seedSup) throw new Error('Expected INITIAL_SUPPLIERS[2] fixture');
     const safeSupplier: SupplierWarehouse = {
-      ...INITIAL_SUPPLIERS[2],
+      ...seedSup,
       status: 'OPERATIONAL',
     };
     const vehicle = {
@@ -170,5 +172,38 @@ describe('Domain Solvers: Geospatial, Cold-Chain Allocation & Guardrails', () =>
     });
     expect(Object.isFrozen(audit)).toBe(true);
     expect(formatAuditTerminalLine(audit)).toContain('[GUARDRAIL PASS]');
+
+    // 4. Rejects isolated cold-chain TTL expiration even when capacity & route hazard checks pass
+    const expiredColdChain = validateDispatchGuardrail({
+      order: {
+        id: 'ORD-COLD-EXP',
+        items: { MEDICAL_KITS: 250 },
+        isColdChain: true,
+        spoilageMinutesRemaining: 18,
+        etaMinutes: 27,
+      },
+      supplier: safeSupplier,
+      vehicle,
+      routeWaypoints: [
+        [78.38, 17.47],
+        [78.52, 17.47],
+      ],
+      hazards: [floodHazard],
+    });
+    expect(expiredColdChain.allowed).toBe(false);
+    expect(
+      expiredColdChain.violations.some((v) =>
+        v.toLowerCase().includes('thermal deadline')
+      )
+    ).toBe(true);
+    const blockedAudit = createAuditRecord({
+      actor: 'GUARDRAIL_ENFORCER',
+      decisionType: 'DISPATCH_REJECTED',
+      verdict: 'BLOCK',
+      entityId: 'ORD-COLD-EXP',
+      rule: 'COLD_CHAIN_TTL',
+      details: expiredColdChain.summary,
+    });
+    expect(formatAuditTerminalLine(blockedAudit)).toContain('[GUARDRAIL BLOCK]');
   });
 });

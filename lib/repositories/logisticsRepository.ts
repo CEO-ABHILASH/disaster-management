@@ -6,6 +6,9 @@ import {
 import { OrderStatus, transitionOrder } from '@/lib/models/stateMachine';
 import { AuditRecord, FieldTicket, ReliefOrder } from '@/types';
 
+/**
+ * Persistence contract for relief orders, immutable audit logs, and responder tickets.
+ */
 export interface LogisticsRepository {
   getOrders(): ReliefOrder[];
   getOrderById(id: string): ReliefOrder | undefined;
@@ -76,10 +79,11 @@ export class MemoryLogisticsRepository implements LogisticsRepository {
     reasoningUpdate?: string
   ): ReliefOrder {
     const idx = this.orders.findIndex((o) => o.id === orderId);
-    if (idx < 0) {
+    const existingOrder = idx >= 0 ? this.orders[idx] : undefined;
+    if (!existingOrder) {
       throw new Error(`Order ${orderId} not found in repository.`);
     }
-    const updated = transitionOrder(this.orders[idx], nextStatus, reasoningUpdate);
+    const updated = transitionOrder(existingOrder, nextStatus, reasoningUpdate);
     this.orders[idx] = updated;
     this.hooks.onOrdersSaved?.(this.getOrders(), this.getAuditRecords());
     return updated;

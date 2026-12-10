@@ -16,12 +16,12 @@ import { CopilotResponse } from '@/types';
 export const maxDuration = 30;
 
 const copilotRequestSchema = z.object({
-  directive: z.string().min(2).max(500),
-  suppliers: z.array(supplierSchema).min(1),
-  hubs: z.array(hubSchema).min(1),
-  vehicles: z.array(vehicleSchema).min(1),
-  hazards: z.array(hazardSchema),
-  existingOrders: z.array(orderSchema).default([]),
+  directive: z.string().trim().min(2).max(500),
+  suppliers: z.array(supplierSchema).min(1).max(50),
+  hubs: z.array(hubSchema).min(1).max(50),
+  vehicles: z.array(vehicleSchema).min(1).max(100),
+  hazards: z.array(hazardSchema).max(50),
+  existingOrders: z.array(orderSchema).max(200).default([]),
 });
 
 export const POST = withApiHandler(

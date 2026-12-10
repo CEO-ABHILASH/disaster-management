@@ -90,7 +90,8 @@ export const IncidentReplayView: React.FC<IncidentReplayViewProps> = ({
   ).length;
   const minutesSaved = Math.max(18, orders.length * 9 + vetoCount * 6);
 
-  const activeFrame = REPLAY_TICKS[tickIndex] || REPLAY_TICKS[0];
+  const activeFrame = REPLAY_TICKS[tickIndex] ?? REPLAY_TICKS[0];
+  if (!activeFrame) return null;
 
   return (
     <section

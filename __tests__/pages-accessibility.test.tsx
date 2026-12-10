@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EmergencyProvider } from '@/context/EmergencyContext';
 import { Navbar } from '@/components/common/Navbar';
 import Home from '@/app/page';
+import FleetPage from '@/app/fleet/page';
 import TrustGuardrailsPage from '@/app/trust/page';
-import { AdminFleetMovementView } from '@/components/admin/AdminFleetMovementView';
 import { PalantirCommandCenter } from '@/components/command-center/PalantirCommandCenter';
 import { UserRequestPortal } from '@/components/portals/UserRequestPortal';
 import { SupervisorPortal } from '@/components/portals/SupervisorPortal';
@@ -33,10 +33,7 @@ async function assertZeroSevereAxeViolations(container: HTMLElement) {
       'color-contrast': { enabled: false },
     },
   });
-  const severe = results.violations.filter(
-    (v) => v.impact === 'critical' || v.impact === 'serious'
-  );
-  expect(severe).toEqual([]);
+  expect(results.violations).toEqual([]);
 }
 
 describe('WCAG Accessibility Audits Across All Pages (axe-core)', () => {
@@ -127,15 +124,15 @@ describe('WCAG Accessibility Audits Across All Pages (axe-core)', () => {
       screen.getByRole('heading', { name: /Natural Language Commander/i })
     ).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /Replay & KPIs/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Replay & KPIs/i }));
     expect(
       screen.getByRole('heading', { name: /Impact Telemetry & Swarm Replay/i })
     ).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /^Reasoning$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Reasoning$/i }));
     const liveLogs = screen.getAllByRole('log');
     expect(liveLogs.length).toBeGreaterThan(0);
-    expect(liveLogs[0].getAttribute('aria-live')).toBe('polite');
+    expect(liveLogs[0]?.getAttribute('aria-live')).toBe('polite');
 
     await assertZeroSevereAxeViolations(container);
   });
@@ -163,22 +160,23 @@ describe('WCAG Accessibility Audits Across All Pages (axe-core)', () => {
     await assertZeroSevereAxeViolations(supRender.container);
     supRender.unmount();
 
-    // 3. Fleet Grid View
+    // 3. Fleet Grid Page (/fleet)
     const fleetRender = render(
       <EmergencyProvider>
-        <main>
-          <AdminFleetMovementView />
+        <Navbar />
+        <main id="main-content">
+          <FleetPage />
         </main>
       </EmergencyProvider>
     );
     await assertZeroSevereAxeViolations(fleetRender.container);
     fleetRender.unmount();
 
-    // 4. Trust & Guardrails Transparency Page
+    // 4. Trust & Guardrails Transparency Page (/trust)
     const trustRender = render(
       <EmergencyProvider>
         <Navbar />
-        <main>
+        <main id="main-content">
           <TrustGuardrailsPage />
         </main>
       </EmergencyProvider>

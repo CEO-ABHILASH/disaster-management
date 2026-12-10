@@ -7,6 +7,7 @@ import { POST as copilotPost } from '@/app/api/copilot/route';
 import { GET as healthGet } from '@/app/api/health/route';
 import { POST as routesPost } from '@/app/api/routes/route';
 import { POST as swarmPost } from '@/app/api/swarm/route';
+import { POST as visionPost } from '@/app/api/vision/route';
 import { GET as weatherGet, POST as weatherPost } from '@/app/api/weather/route';
 import {
   INITIAL_HAZARDS,
@@ -21,6 +22,7 @@ import {
   copilotRateLimiter,
   routeRateLimiter,
   swarmRateLimiter,
+  visionRateLimiter,
   weatherRateLimiter,
 } from '@/lib/services/resilience';
 import { isRouteIntersectingHazard } from '@/lib/tools/hazards';
@@ -32,6 +34,7 @@ describe('API Guard, Validation, Payload Limits, Rate Limiting & Error Sanitizat
     swarmRateLimiter.reset();
     copilotRateLimiter.reset();
     aiStatusRateLimiter.reset();
+    visionRateLimiter.reset();
     vi.restoreAllMocks();
   });
 
@@ -179,7 +182,7 @@ describe('API Guard, Validation, Payload Limits, Rate Limiting & Error Sanitizat
   });
 
   it('computes safe detours and caches /api/routes responses (verifying route fixture compatibility)', async () => {
-    expect(routeSample.routes[0].polyline.geoJsonLinestring.coordinates.length).toBe(3);
+    expect(routeSample.routes[0]?.polyline.geoJsonLinestring.coordinates.length).toBe(3);
 
     const hazards = [
       {
@@ -266,5 +269,70 @@ describe('API Guard, Validation, Payload Limits, Rate Limiting & Error Sanitizat
     );
     expect(blockedRes.status).toBe(429);
     expect(blockedRes.headers.get('Retry-After')).toBeTruthy();
+  });
+
+  it('covers 200 valid execution, 415/413/429 guards, and offline fallbacks on /api/swarm, /api/vision, and /api/weather GET', async () => {
+    // /api/weather GET valid 200 with offline upstream fallback (both retry attempts fail)
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValue(new Error('Network offline'));
+    const weatherGetFallback = await weatherGet(
+      new NextRequest('http://localhost:3000/api/weather?lat=18.92&lng=77.12', {
+        headers: { 'x-forwarded-for': '203.0.113.80' },
+      })
+    );
+    expect(weatherGetFallback.status).toBe(200);
+    const weatherGetJson = await weatherGetFallback.json();
+    expect(weatherGetJson.source).toBe('TELEMETRY_FALLBACK');
+    fetchSpy.mockRestore();
+
+    // /api/swarm POST valid 200
+    const swarmOk = await swarmPost(
+      new NextRequest('http://localhost:3000/api/swarm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '203.0.113.81' },
+        body: JSON.stringify({
+          suppliers: INITIAL_SUPPLIERS,
+          hubs: INITIAL_RELIEF_HUBS,
+          vehicles: INITIAL_VEHICLES,
+          hazards: INITIAL_HAZARDS,
+          existingOrders: INITIAL_ORDERS,
+          scenarioEvent: 'ROUTINE_CYCLE',
+          useGeminiAI: false,
+        }),
+      })
+    );
+    expect(swarmOk.status).toBe(200);
+    const swarmJson = await swarmOk.json();
+    expect(swarmJson.reasoningSource).toBe('DETERMINISTIC_SWARM_ENGINE');
+
+    // /api/vision 415 + 429 rate limit
+    const visionBadType = await visionPost(
+      new NextRequest('http://localhost:3000/api/vision', {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain', 'x-forwarded-for': '203.0.113.82' },
+        body: 'bad',
+      })
+    );
+    expect(visionBadType.status).toBe(415);
+
+    for (let i = 0; i < 15; i++) {
+      const okVision = await visionPost(
+        new NextRequest('http://localhost:3000/api/vision', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '203.0.113.83' },
+          body: JSON.stringify({ presetId: 'CLEAR_CORRIDOR', useGeminiAI: false }),
+        })
+      );
+      expect(okVision.status).toBe(200);
+    }
+    const visionRateLimited = await visionPost(
+      new NextRequest('http://localhost:3000/api/vision', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '203.0.113.83' },
+        body: JSON.stringify({ presetId: 'CLEAR_CORRIDOR', useGeminiAI: false }),
+      })
+    );
+    expect(visionRateLimited.status).toBe(429);
   });
 });

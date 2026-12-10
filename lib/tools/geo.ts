@@ -1,6 +1,8 @@
 const EARTH_RADIUS_KM = 6371;
+/** Approximate kilometers per degree of latitude. */
 export const KM_PER_DEG_LAT = 111.32;
 
+/** Converts an angle in degrees to radians. */
 export function toRadians(deg: number): number {
   return (deg * Math.PI) / 180;
 }
@@ -29,14 +31,18 @@ export function calculateRouteDistanceKm(waypoints: [number, number][]): number 
   if (waypoints.length < 2) return 0;
   let total = 0;
   for (let i = 0; i < waypoints.length - 1; i++) {
+    const ptA = waypoints[i];
+    const ptB = waypoints[i + 1];
+    if (!ptA || !ptB) continue;
     total += haversineDistanceKm(
-      { lat: waypoints[i][1], lng: waypoints[i][0] },
-      { lat: waypoints[i + 1][1], lng: waypoints[i + 1][0] }
+      { lat: ptA[1], lng: ptA[0] },
+      { lat: ptB[1], lng: ptB[0] }
     );
   }
   return Number(total.toFixed(2));
 }
 
+/** Projects a GeoJSON [lng, lat] point into local kilometer offsets from an origin. */
 export function toLocalKm(
   point: [number, number],
   originLat: number,
@@ -49,6 +55,7 @@ export function toLocalKm(
   };
 }
 
+/** Converts local kilometer offsets back into GeoJSON [lng, lat] coordinates. */
 export function fromLocalKm(
   x: number,
   y: number,
@@ -123,8 +130,12 @@ export function interpolatePointAlongRoute(
   if (route.length === 0) {
     return { lng: 78.4867, lat: 17.385, bearing: 0 };
   }
+  const firstPt = route[0];
+  if (!firstPt) {
+    return { lng: 78.4867, lat: 17.385, bearing: 0 };
+  }
   if (route.length === 1) {
-    return { lng: route[0][0], lat: route[0][1], bearing: 0 };
+    return { lng: firstPt[0], lat: firstPt[1], bearing: 0 };
   }
 
   const clamped = ((progress01 % 1) + 1) % 1;
@@ -132,19 +143,23 @@ export function interpolatePointAlongRoute(
   let totalDistance = 0;
 
   for (let i = 0; i < route.length - 1; i++) {
+    const ptA = route[i];
+    const ptB = route[i + 1];
+    if (!ptA || !ptB) continue;
     const d = haversineDistanceKm(
-      { lat: route[i][1], lng: route[i][0] },
-      { lat: route[i + 1][1], lng: route[i + 1][0] }
+      { lat: ptA[1], lng: ptA[0] },
+      { lat: ptB[1], lng: ptB[0] }
     );
     segmentDistances.push(d);
     totalDistance += d;
   }
 
   if (totalDistance < 1e-6) {
+    const secondPt = route[1] ?? firstPt;
     return {
-      lng: route[0][0],
-      lat: route[0][1],
-      bearing: computeBearingDegrees(route[0], route[1]),
+      lng: firstPt[0],
+      lat: firstPt[1],
+      bearing: computeBearingDegrees(firstPt, secondPt),
     };
   }
 
@@ -152,12 +167,13 @@ export function interpolatePointAlongRoute(
   let accumulated = 0;
 
   for (let i = 0; i < segmentDistances.length; i++) {
-    const segLen = segmentDistances[i];
+    const segLen = segmentDistances[i] ?? 0;
     if (accumulated + segLen >= targetDist || i === segmentDistances.length - 1) {
       const localT =
         segLen > 1e-6 ? Math.max(0, Math.min(1, (targetDist - accumulated) / segLen)) : 0;
       const p1 = route[i];
       const p2 = route[i + 1];
+      if (!p1 || !p2) break;
       return {
         lng: Number((p1[0] + (p2[0] - p1[0]) * localT).toFixed(6)),
         lat: Number((p1[1] + (p2[1] - p1[1]) * localT).toFixed(6)),
@@ -167,8 +183,8 @@ export function interpolatePointAlongRoute(
     accumulated += segLen;
   }
 
-  const last = route[route.length - 1];
-  const prev = route[route.length - 2];
+  const last = route[route.length - 1] ?? firstPt;
+  const prev = route[route.length - 2] ?? firstPt;
   return {
     lng: last[0],
     lat: last[1],

@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+/** Maximum JSON request body size accepted by API endpoints by default (512 KB). */
 export const DEFAULT_MAX_BODY_BYTES = 512 * 1024; // 512 KB default JSON guard
 
+/** Standard defensive HTTP headers attached to every server API response. */
 export const API_SECURITY_HEADERS: Record<string, string> = {
   'X-Content-Type-Options': 'nosniff',
   'Cache-Control': 'no-store, max-age=0',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
 };
 
+/** Attaches standard defensive HTTP headers to a NextResponse object. */
 export function attachApiSecurityHeaders(response: NextResponse): NextResponse {
   Object.entries(API_SECURITY_HEADERS).forEach(([k, v]) => {
     response.headers.set(k, v);
@@ -15,6 +18,7 @@ export function attachApiSecurityHeaders(response: NextResponse): NextResponse {
   return response;
 }
 
+/** Sanitizes thrown error messages by stripping stack traces, filesystem paths, and secret env values. */
 export function sanitizeApiErrorMessage(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err ?? 'Unknown error');
   const secrets = [
@@ -37,6 +41,7 @@ export function sanitizeApiErrorMessage(err: unknown): string {
   return sanitized.slice(0, 180) || 'Internal server error.';
 }
 
+/** Result of validating Content-Type, byte budget, and parsing JSON body safely. */
 export interface JsonBodyReadResult {
   ok: boolean;
   status?: number;
@@ -44,6 +49,9 @@ export interface JsonBodyReadResult {
   body?: unknown;
 }
 
+/**
+ * Validates JSON Content-Type, payload byte limits, and parses the JSON body safely.
+ */
 export async function parseGuardedJsonBody(
   request: NextRequest,
   maxBodyBytes = DEFAULT_MAX_BODY_BYTES

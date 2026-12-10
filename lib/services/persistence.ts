@@ -13,6 +13,7 @@ const memoryStore: InMemorySwarmStore = {
   lastUpdatedAt: null,
 };
 
+/** Persistence status summary emitted by {@link persistSwarmSnapshot}. */
 export interface PersistenceResult {
   mode: 'FIRESTORE' | 'IN_MEMORY';
   persistedOrders: number;
@@ -80,6 +81,7 @@ export async function persistSwarmSnapshot(params: {
   };
 }
 
+/** Returns a shallow defensive snapshot of the in-memory swarm orders and audit store. */
 export function getInMemorySwarmSnapshot(): InMemorySwarmStore {
   return {
     orders: [...memoryStore.orders],

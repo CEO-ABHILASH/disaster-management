@@ -7,14 +7,16 @@ import { z } from 'zod';
  */
 
 export const geminiSwarmReasoningSchema = z.object({
-  refinedLogs: z.array(
-    z.object({
-      id: z.string().min(1),
-      reasoning: z.string().min(1).max(400),
-      counterfactual: z.string().max(400).optional(),
-      confidence: z.number().min(0).max(1),
-    })
-  ),
+  refinedLogs: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1).max(80),
+        reasoning: z.string().trim().min(1).max(400),
+        counterfactual: z.string().trim().min(1).max(400).optional(),
+        confidence: z.number().finite().min(0).max(1),
+      })
+    )
+    .max(50),
 });
 
 export type GeminiSwarmReasoningContract = z.infer<
@@ -28,9 +30,9 @@ export const geminiCopilotDirectiveSchema = z.object({
     'TRIGGER_SWARM_CYCLE',
     'EXPLAIN_DECISION',
   ]),
-  targetHubId: z.string().min(1).optional(),
-  explanation: z.string().min(1).max(600),
-  counterfactual: z.string().min(1).max(600),
+  targetHubId: z.string().trim().min(1).max(64).optional(),
+  explanation: z.string().trim().min(1).max(600),
+  counterfactual: z.string().trim().min(1).max(600),
 });
 
 export type GeminiCopilotDirectiveContract = z.infer<
@@ -52,13 +54,16 @@ export const geminiVisionHazardSchema = z.object({
     'HEAVY_TRUCK',
     'MEDICAL_COLD_CHAIN',
   ]),
-  estimatedWaterDepthCm: z.number().min(0).max(1000),
-  confidence: z.number().min(0).max(1),
-  tacticalSummary: z.string().min(1).max(600),
+  estimatedWaterDepthCm: z.number().finite().min(0).max(1000),
+  confidence: z.number().finite().min(0).max(1),
+  tacticalSummary: z.string().trim().min(1).max(600),
 });
 
-export type GeminiVisionHazardContract = z.infer<typeof geminiVisionHazardSchema>;
+export type GeminiVisionHazardContract = z.infer<
+  typeof geminiVisionHazardSchema
+>;
 
+/** Validates an untrusted LLM JSON object against a bounded Zod contract. */
 export function parseAiContract<TSchema extends z.ZodTypeAny>(
   schema: TSchema,
   rawPayload: unknown

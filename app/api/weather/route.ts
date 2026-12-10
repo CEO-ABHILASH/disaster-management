@@ -16,14 +16,14 @@ export const maxDuration = 30;
 const weatherCache = new TTLCache<WeatherTelemetry>(60_000);
 
 const queryCoordSchema = z.object({
-  lat: z.coerce.number().min(-90).max(90).default(17.415),
-  lng: z.coerce.number().min(-180).max(180).default(78.445),
+  lat: z.coerce.number().finite().min(-90).max(90).default(17.415),
+  lng: z.coerce.number().finite().min(-180).max(180).default(78.445),
 });
 
 const postWeatherSchema = z.object({
-  lat: z.number().min(-90).max(90),
-  lng: z.number().min(-180).max(180),
-  hazards: z.array(hazardSchema).optional(),
+  lat: z.number().finite().min(-90).max(90),
+  lng: z.number().finite().min(-180).max(180),
+  hazards: z.array(hazardSchema).max(50).optional(),
 });
 
 function describeWmoCode(code: number): string {

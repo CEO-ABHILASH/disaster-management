@@ -31,9 +31,9 @@ export default function RootLayout({
         <EmergencyProvider>
           <a
             href="#main-content"
-            className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:bg-cyan-600 focus:text-white focus:rounded-lg font-mono text-xs focus:ring-2 focus:ring-white"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:bg-cyan-500 focus:text-slate-950 focus:font-bold focus:rounded-lg"
           >
-            Skip to Main Content
+            Skip to main content
           </a>
           <OfflineBanner />
           <ServiceWorkerRegistrar />

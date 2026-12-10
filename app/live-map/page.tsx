@@ -56,7 +56,14 @@ export default function LiveMapPage() {
     setMapStyleMode,
   } = useEmergency();
 
-  const [selectedCity, setSelectedCity] = useState<CityPreset>(CITIES_DATA[0]);
+  const fallbackCity: CityPreset = CITIES_DATA[0] ?? {
+    id: 'hyderabad',
+    name: 'Hyderabad Metro',
+    center: [78.4867, 17.385],
+    zoom: 11.4,
+    regionLabel: 'Telangana Flood & Logistics Sector',
+  };
+  const [selectedCity, setSelectedCity] = useState<CityPreset>(fallbackCity);
   const [layerControlOpen, setLayerControlOpen] = useState(false);
   const [layers, setLayers] = useState<MapLayerState>({
     suppliers: true,

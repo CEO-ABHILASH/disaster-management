@@ -11,6 +11,7 @@ import {
   TokenBucketRateLimiter,
 } from '@/lib/services/resilience';
 
+/** Configuration options for {@link withApiHandler}. */
 export interface ApiHandlerOptions {
   method?: 'GET' | 'POST';
   rateLimiter?: TokenBucketRateLimiter;
@@ -19,6 +20,7 @@ export interface ApiHandlerOptions {
   validationMessage?: string;
 }
 
+/** Validated request context passed into wrapped Next.js API route handlers. */
 export interface ApiHandlerContext<TData> {
   data: TData;
   request: NextRequest;

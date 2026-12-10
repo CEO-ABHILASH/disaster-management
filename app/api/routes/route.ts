@@ -12,7 +12,7 @@ const routeCache = new TTLCache<ServerRouteOutcome>(60_000);
 const routeRequestSchema = z.object({
   origin: coordPairSchema,
   destination: coordPairSchema,
-  hazards: z.array(hazardSchema).default([]),
+  hazards: z.array(hazardSchema).max(50).default([]),
 });
 
 export const POST = withApiHandler(

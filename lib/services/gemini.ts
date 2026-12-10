@@ -15,9 +15,11 @@ import {
   WeatherHazardZone,
 } from '@/types';
 
+/** Configured Gemini Flash model identifier used across server AI routes. */
 export const GEMINI_MODEL_ID =
   process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
 
+/** Checks whether a valid non-placeholder GEMINI_API_KEY is present server-side. */
 export function isGeminiConfigured(rawKey = process.env.GEMINI_API_KEY): boolean {
   if (!rawKey) return false;
   const trimmed = rawKey.trim();
@@ -112,6 +114,7 @@ async function generateStructuredJson<T>(
   return null;
 }
 
+/** Structured swarm reasoning enhancement payload returned by {@link enrichSwarmReasoning}. */
 export interface GeminiReasoningEnhancement {
   refinedLogs: Array<{
     id: string;
@@ -199,6 +202,7 @@ export async function enrichSwarmReasoning(params: {
   return { refinedLogs: [], usedGemini: false };
 }
 
+/** Classified tactical directive intent and reasoning output from {@link interpretCommanderDirective}. */
 export interface InterpretedDirective {
   intent: CopilotDirectiveIntent;
   targetHubId?: string;

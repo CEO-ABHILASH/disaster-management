@@ -38,6 +38,7 @@ export const AICopilot: React.FC = () => {
   } = useEmergency();
 
   const [directiveInput, setDirectiveInput] = useState('');
+  const [directiveError, setDirectiveError] = useState<string | null>(null);
   const [speechSupported, setSpeechSupported] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
@@ -103,8 +104,12 @@ export const AICopilot: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!directiveInput.trim()) return;
-    const text = directiveInput;
+    if (!directiveInput.trim()) {
+      setDirectiveError('Enter a tactical directive before dispatching.');
+      return;
+    }
+    const text = directiveInput.trim();
+    setDirectiveError(null);
     setDirectiveInput('');
     setVoiceNote(null);
     await sendCopilotDirective(text);
@@ -133,56 +138,71 @@ export const AICopilot: React.FC = () => {
         onSelectPrompt={(prompt) => void sendCopilotDirective(prompt)}
       />
 
-      <form onSubmit={handleSubmit} className="flex gap-1.5">
-        <label htmlFor="copilot-directive-input" className="sr-only">
-          Enter tactical commander directive
-        </label>
-        <input
-          id="copilot-directive-input"
-          type="text"
-          value={directiveInput}
-          onChange={(e) => setDirectiveInput(e.target.value)}
-          placeholder="Direct swarm (e.g. Inject flood)..."
-          className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-mono text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-400"
-        />
+      <form onSubmit={handleSubmit} className="space-y-1.5" noValidate>
+        <div className="flex gap-1.5">
+          <label htmlFor="copilot-directive-input" className="sr-only">
+            Enter tactical commander directive
+          </label>
+          <input
+            id="copilot-directive-input"
+            type="text"
+            value={directiveInput}
+            aria-invalid={Boolean(directiveError)}
+            aria-describedby={directiveError ? 'copilot-help-hint copilot-error-msg' : 'copilot-help-hint'}
+            onChange={(e) => {
+              setDirectiveInput(e.target.value);
+              if (directiveError) setDirectiveError(null);
+            }}
+            placeholder="Direct swarm (e.g. Inject flood)..."
+            className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-mono text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+          />
 
-        <button
-          type="button"
-          onClick={handleToggleVoice}
-          aria-pressed={isListening}
-          aria-label={
-            speechSupported
-              ? isListening
-                ? 'Stop voice directive capture'
-                : 'Start voice directive capture'
-              : 'Voice input unavailable — click for fallback notice'
-          }
-          title={
-            speechSupported
-              ? 'Voice Tactical Command (SpeechRecognition)'
-              : 'SpeechRecognition unsupported in this browser; type directive instead'
-          }
-          className={`px-2.5 py-2 rounded-xl border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer ${
-            isListening
-              ? 'bg-rose-600 border-rose-400 text-white animate-pulse'
-              : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200'
-          }`}
-        >
-          {isListening ? (
-            <Mic className="w-3.5 h-3.5" aria-hidden="true" />
-          ) : (
-            <MicOff className="w-3.5 h-3.5" aria-hidden="true" />
-          )}
-        </button>
+          <button
+            type="button"
+            onClick={handleToggleVoice}
+            aria-pressed={isListening}
+            aria-label={
+              speechSupported
+                ? isListening
+                  ? 'Stop voice directive capture'
+                  : 'Start voice directive capture'
+                : 'Voice input unavailable — click for fallback notice'
+            }
+            title={
+              speechSupported
+                ? 'Voice Tactical Command (SpeechRecognition)'
+                : 'SpeechRecognition unsupported in this browser; type directive instead'
+            }
+            className={`px-2.5 py-2 rounded-xl border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer ${
+              isListening
+                ? 'bg-rose-600 border-rose-400 text-white animate-pulse'
+                : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200'
+            }`}
+          >
+            {isListening ? (
+              <Mic className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <MicOff className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+          </button>
 
-        <button
-          type="submit"
-          disabled={isCopilotLoading || !directiveInput.trim()}
-          aria-label="Send directive to AI Commander"
-          className="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white cursor-pointer"
-        >
-          <Send className="w-3.5 h-3.5" aria-hidden="true" />
-        </button>
+          <button
+            type="submit"
+            disabled={isCopilotLoading || !directiveInput.trim()}
+            aria-label="Send directive to AI Commander"
+            className="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white cursor-pointer"
+          >
+            <Send className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+        <p id="copilot-help-hint" className="sr-only">
+          Submit natural-language commands to inject weather hazards, reprioritize hubs, or trigger swarm dispatches.
+        </p>
+        {directiveError && (
+          <p id="copilot-error-msg" role="alert" className="text-[10px] font-mono text-rose-300">
+            {directiveError}
+          </p>
+        )}
       </form>
 
       {voiceNote && (

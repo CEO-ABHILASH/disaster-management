@@ -102,7 +102,7 @@ describe('Google AI Studio (GEMINI_API_KEY) Integration, Health Telemetry & Secr
       text: JSON.stringify({
         refinedLogs: [
           {
-            id: INITIAL_SWARM_LOGS[0].id,
+            id: INITIAL_SWARM_LOGS[0]?.id ?? 'LOG-SWM-01',
             reasoning: 'Gemini verified hazard corridor closure across Musi River.',
             counterfactual: 'Maintained safe detour margin.',
             confidence: 0.97,
@@ -119,7 +119,7 @@ describe('Google AI Studio (GEMINI_API_KEY) Integration, Health Telemetry & Secr
     });
 
     expect(enriched.usedGemini).toBe(true);
-    expect(enriched.refinedLogs[0].reasoning).toContain('Gemini verified');
+    expect(enriched.refinedLogs[0]?.reasoning).toContain('Gemini verified');
     expect(generateContentMock).toHaveBeenCalledWith(
       expect.objectContaining({
         model: GEMINI_MODEL_ID,

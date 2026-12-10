@@ -47,6 +47,7 @@ interface LiveResponseMapProps {
   onSelectHub: (id: string) => void;
   onSelectSupplier: (id: string) => void;
   onSelectVehicle: (id: string) => void;
+  onVehicleArrive?: (vehicleId: string) => void;
   compactControls?: boolean;
 }
 
@@ -68,6 +69,7 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
   onSelectHub,
   onSelectSupplier,
   onSelectVehicle,
+  onVehicleArrive,
   compactControls = false,
 }) => {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -93,7 +95,13 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
   const isNormalLight = activeStyleMode === 'normal';
 
   const routeProgressRef = useRef<Record<string, number>>({});
+  const arrivedDispatchedRef = useRef<Set<string>>(new Set());
   const lastFrameTimeRef = useRef<number>(0);
+
+  const onVehicleArriveRef = useRef(onVehicleArrive);
+  useEffect(() => {
+    onVehicleArriveRef.current = onVehicleArrive;
+  }, [onVehicleArrive]);
 
   const vehiclesRef = useRef(vehicles);
   useEffect(() => {
@@ -419,17 +427,18 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
         (veh.status === 'EN_ROUTE' || veh.status === 'REROUTING') &&
         veh.currentRoute.length >= 2;
 
+      const firstPt = veh.currentRoute[0];
+      const secondPt = veh.currentRoute[1];
+      const currentProgress = routeProgressRef.current[veh.id] ?? 0;
+
       const interpolated = isMoving
-        ? interpolatePointAlongRoute(
-            veh.currentRoute,
-            routeProgressRef.current[veh.id]
-          )
+        ? interpolatePointAlongRoute(veh.currentRoute, currentProgress)
         : {
             lng: veh.lng,
             lat: veh.lat,
             bearing:
-              veh.currentRoute.length >= 2
-                ? Math.round(computeBearingDegrees(veh.currentRoute[0], veh.currentRoute[1]))
+              firstPt && secondPt
+                ? Math.round(computeBearingDegrees(firstPt, secondPt))
                 : 0,
           };
 
@@ -493,8 +502,28 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
 
         const baseRate = veh.type === 'POLICE_ESCORT' ? 0.055 : 0.038;
         const currentProg = routeProgressRef.current[veh.id] ?? 0;
-        const nextProg = (currentProg + dtSec * baseRate * simSpeed) % 1;
-        routeProgressRef.current[veh.id] = nextProg;
+        const rawNext = currentProg + dtSec * baseRate * simSpeed;
+        const arrivalToken = `${veh.id}:${veh.assignedOrderId ?? 'NONE'}`;
+
+        let nextProg = rawNext;
+        if (rawNext >= 1) {
+          if (
+            onVehicleArriveRef.current &&
+            veh.assignedOrderId &&
+            veh.type !== 'POLICE_ESCORT' &&
+            !arrivedDispatchedRef.current.has(arrivalToken)
+          ) {
+            arrivedDispatchedRef.current.add(arrivalToken);
+            nextProg = 0;
+            routeProgressRef.current[veh.id] = 0;
+            onVehicleArriveRef.current(veh.id);
+          } else {
+            nextProg = rawNext % 1;
+            routeProgressRef.current[veh.id] = nextProg;
+          }
+        } else {
+          routeProgressRef.current[veh.id] = nextProg;
+        }
 
         const pos = interpolatePointAlongRoute(veh.currentRoute, nextProg);
         marker.setLatLng([pos.lat, pos.lng]);
@@ -545,6 +574,7 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
   return (
     <div className="relative z-0 w-full h-full min-h-[340px] overflow-hidden bg-slate-950">
       <div
+        id="leaflet-map-viewport"
         ref={mapContainerRef}
         className="relative z-0 w-full h-full overflow-hidden"
         role="region"
@@ -555,7 +585,7 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
       <div className="absolute top-3 left-3 right-14 z-20 flex flex-wrap items-center gap-2 pointer-events-none">
         {/* 3-Mode Map Style Segmented Pill Switcher */}
         <div
-          role="group"
+          role="tablist"
           aria-label="Map visual style switcher"
           className={`pointer-events-auto inline-flex items-center p-1 rounded-2xl border backdrop-blur-md transition-colors ${surfaceChipClass}`}
         >
@@ -571,7 +601,9 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
               <button
                 key={preset.id}
                 type="button"
-                aria-pressed={active}
+                role="tab"
+                aria-selected={active}
+                aria-controls="leaflet-map-viewport"
                 onClick={() => handleSelectStyleMode(preset.id)}
                 className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-mono font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer ${
                   active

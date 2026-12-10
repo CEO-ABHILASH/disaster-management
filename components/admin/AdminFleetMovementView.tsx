@@ -103,7 +103,7 @@ export const AdminFleetMovementView: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <section aria-label="Logistics Fleet Units" className="lg:col-span-2 space-y-4">
           <div
-            role="group"
+            role="tablist"
             aria-label="Filter vehicles by class"
             className="flex flex-wrap items-center gap-2 p-2 bg-slate-900 border border-slate-800 rounded-2xl"
           >
@@ -111,8 +111,11 @@ export const AdminFleetMovementView: React.FC = () => {
               (type) => (
                 <button
                   key={type}
+                  id={`fleet-tab-${type}`}
                   type="button"
-                  aria-pressed={selectedType === type}
+                  role="tab"
+                  aria-selected={selectedType === type}
+                  aria-controls="fleet-units-grid"
                   onClick={() => setSelectedType(type)}
                   className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer ${
                     selectedType === type
@@ -126,7 +129,12 @@ export const AdminFleetMovementView: React.FC = () => {
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div
+            id="fleet-units-grid"
+            role="tabpanel"
+            aria-labelledby={`fleet-tab-${selectedType}`}
+            className="grid grid-cols-1 sm:grid-cols-2 gap-3.5"
+          >
             {filteredVehicles.map((veh) => {
               const isSelected = selectedVehicle?.id === veh.id;
               const order = veh.assignedOrderId

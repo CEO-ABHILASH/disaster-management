@@ -20,12 +20,14 @@ RESQAI separates **deterministic optimization & safety guardrails** (`lib/tools/
 ## 7 Flagship Features
 
 1. **Interactive 4-Agent Swarm Topology HUD (`SwarmTopologyHUD.tsx`)** — Animated handoffs, `ROUTE_VETO` negotiation indicators, per-agent latency badges, and click-to-filter map highlighting.
-2. **Perishable Cold-Chain & Shelf-Life Decay Engine (`allocation.ts`, `EmergencyContext.tsx`)** — Live `TEMP: 2.4°C | TTL: XXm` countdowns on map markers and fleet cards with TTL-aware vehicle & depot matching.
-3. **Natural Language Tactical Commander (`AICopilot.tsx`, `/api/copilot`)** — Prompt chips, streaming AI output (`AIResponseStream.tsx`), and browser `SpeechRecognition` voice input with graceful text fallback.
-4. **XAI Counterfactuals & Impact Telemetry (`AIReasoningTrace.tsx`, `IncidentReplayView.tsx`)** — Delta KPIs (*Delivery Time Saved*, *Hazard Exposure Avoided*, *Cold-Chain Spoilage Prevented*) and interactive timeline scrubber.
-5. **Deterministic Safety Guardrails & Audit Terminal (`guardrail.ts`, `AuditTerminal.tsx`)** — Immutable `[DISPATCH]`, `[GUARDRAIL PASS]`, `[ROUTE_VETO]`, and `[GUARDRAIL BLOCK]` enforcement logs.
-6. **Live Gemini Health Diagnostics (`/api/health`, `/api/ai-status`)** — Real-time header pill (`Live` vs `Fallback Mode • Add GEMINI_API_KEY`) without leaking secrets.
-7. **Multi-Surface Mission-Control UX (`app/page.tsx`, `app/command-center/page.tsx`, `app/user-portal/page.tsx`, `app/supervisor/page.tsx`)** — Animated overview with `RadarSweep`, non-overlapping 3-column `100dvh` Leaflet Operations Console (`Satellite | Normal | Tactical Dark` keyless tiles, animated directional SVGs, mobile bottom sheets), Field User Request & Live Convoy Tracker Portal, One-Tap Department Supervisor Portal, Web Audio cues, and `Space` / `1` / `2` / `3` / `?` / `Esc` shortcuts.
+2. **Perishable Cold-Chain & Shelf-Life Decay Engine (`allocation.ts`, `EmergencyContext.tsx`)** — Live `TEMP: 2.4°C | TTL: XXm` countdowns on map markers and fleet cards with TTL-aware vehicle & depot matching plus automatic **Multi-Warehouse Split-Fulfillment** across the top 2 safe depots when primary stock is insufficient.
+3. **Continuous 15s Autonomous Watchdog & Closed-Loop Delivery (`watchdog.ts`, `deliveryCompletion.ts`)** — `AUTO-SWARM: ACTIVE` header loop scans `EN_ROUTE` convoys every 15s for `ROUTE_VETO` rerouting, dispatches unfulfilled `CRITICAL` hubs automatically, and completes arrivals step-by-step through `DELIVERED`, deducting hub deficits and emitting `[DELIVERED]` audit logs.
+4. **Google Routes API + OpenRouteService + Geometric Detour (`app/api/routes/route.ts`, `lib/openRouteService.ts`)** — Server-side routing integration with Google Routes API (`https://routes.googleapis.com/directions/v2:computeRoutes` when `GOOGLE_MAPS_API_KEY` is configured), OpenRouteService fallback, and guaranteed geometric detour avoidance around active hazards.
+5. **Natural Language Tactical Commander (`AICopilot.tsx`, `/api/copilot`)** — Prompt chips, streaming AI output (`AIResponseStream.tsx`), and browser `SpeechRecognition` voice input with graceful text fallback.
+6. **XAI Counterfactuals & Impact Telemetry (`AIReasoningTrace.tsx`, `IncidentReplayView.tsx`)** — Delta KPIs (*Delivery Time Saved*, *Hazard Exposure Avoided*, *Cold-Chain Spoilage Prevented*) and interactive timeline scrubber.
+7. **Deterministic Safety Guardrails & Audit Terminal (`guardrail.ts`, `AuditTerminal.tsx`, `/trust`)** — Immutable `[DISPATCH]`, `[GUARDRAIL PASS]`, `[ROUTE_VETO]`, `[GUARDRAIL BLOCK]`, and `[DELIVERED]` enforcement logs plus public Safety & Transparency page (`app/trust/page.tsx`).
+8. **Live Gemini Health Diagnostics (`/api/health`, `/api/ai-status`)** — Real-time header pill (`Live` vs `Fallback Mode • Add GEMINI_API_KEY`) reporting both Google Gemini (`gemini-3.5-flash-lite`) and Google Routes API configuration without exposing secrets.
+9. **Multi-Surface 6-Route Mission-Control UX (`/`, `/command-center`, `/user-portal`, `/supervisor`, `/fleet`, `/trust`)** — Animated overview with `RadarSweep`, non-overlapping 3-column `100dvh` Leaflet Operations Console (`Satellite | Normal | Tactical Dark` keyless tiles, animated directional SVGs, mobile bottom sheets), Field User Request & Vision Hazard Portal, One-Tap Department Supervisor Portal, dedicated Fleet Grid page, and `Space` / `1` / `2` / `3` / `?` / `Esc` shortcuts.
 
 ---
 
@@ -42,9 +44,10 @@ Open [http://localhost:3000](http://localhost:3000) or [http://localhost:3000/co
 
 ### Verification Suite
 ```bash
-npm run lint     # ESLint checks
-npm test         # Vitest domain, agent negotiation, security, Gemini, and axe-core WCAG suites
-npm run build    # Production Next.js build verification
+npx tsc --noEmit     # Strict TypeScript check (strict + noUncheckedIndexedAccess)
+npm run lint         # ESLint checks
+npm run test:coverage # Vitest domain, agent autonomy, security, Gemini, vision, and 6-route axe-core WCAG + V8 coverage
+npm run build        # Production Next.js build verification
 ```
 
 ### Vercel Deployment

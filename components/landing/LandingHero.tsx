@@ -16,7 +16,7 @@ import { PulseDot } from '@/components/amicro/PulseDot';
 import { RadarSweep } from '@/components/amicro/RadarSweep';
 
 export const LandingHero: React.FC = () => {
-  const { setActiveView, suppliers, hubs, vehicles, hazards, orders, geminiStatus } =
+  const { suppliers, hubs, vehicles, hazards, orders, geminiStatus } =
     useEmergency();
   const isGeminiLive = Boolean(geminiStatus?.configured);
 
@@ -76,14 +76,13 @@ export const LandingHero: React.FC = () => {
                   <span>Open 3D Tactical Map</span>
                 </Link>
 
-                <button
-                  type="button"
-                  onClick={() => setActiveView('FLEET')}
-                  className="w-full sm:w-auto px-6 py-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-100 font-mono font-bold text-sm tracking-wide border border-slate-700 transition flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer"
+                <Link
+                  href="/fleet"
+                  className="w-full sm:w-auto px-6 py-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-100 font-mono font-bold text-sm tracking-wide border border-slate-700 transition flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                 >
                   <Truck className="w-4 h-4 text-blue-300" aria-hidden="true" />
                   <span>Inspect Fleet Grid</span>
-                </button>
+                </Link>
               </div>
             </FadeUp>
           </div>

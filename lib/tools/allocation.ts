@@ -146,6 +146,19 @@ export function matchBestSupplier(
     }
   }
 
+  if (!top) {
+    return {
+      supplier: null,
+      allocatedQuantity: 0,
+      score: 0,
+      reasoning: `No eligible regional depot could safely fulfill ${category} within ${spoilageTtl}m TTL.`,
+      counterfactual:
+        excludedReasons.join('; ') || 'No eligible operational regional depots available.',
+      splits: [],
+      rankedCandidates: [],
+    };
+  }
+
   const allocatedQuantity = splits[0]?.quantity ?? 0;
   const reasoning = top.hasFullStock
     ? `Selected ${top.supplier.name} (${top.distKm.toFixed(1)} km, ~${top.estimatedTransitMinutes}m transit, ${top.available} ${category} units).`

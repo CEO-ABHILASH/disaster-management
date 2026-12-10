@@ -94,9 +94,10 @@ export async function runAutonomousSwarmCycle(
     const activeVeh =
       vehicles.find((v) => v.status === 'EN_ROUTE' && v.currentRoute.length >= 2) ||
       vehicles.find((v) => v.currentRoute.length >= 2);
-    const mid = activeVeh
-      ? activeVeh.currentRoute[Math.floor(activeVeh.currentRoute.length / 2)]
-      : [78.448, 17.345];
+    const mid: [number, number] =
+      (activeVeh
+        ? activeVeh.currentRoute[Math.floor(activeVeh.currentRoute.length / 2)]
+        : undefined) ?? [78.448, 17.345];
 
     hazards.unshift({
       id: `HAZ-FLASH-${stamp}`,
@@ -204,6 +205,7 @@ export async function runAutonomousSwarmCycle(
     const origPath = [...veh.currentRoute];
     const origin = origPath[0];
     const dest = origPath[origPath.length - 1];
+    if (!origin || !dest) continue;
     const detour = computeSafeDetourWaypoints(origin, dest, hazards);
     const distKm = calculateRouteDistanceKm(detour);
     const safetyScore = computeRouteSafetyScore(detour, hazards);
@@ -284,7 +286,7 @@ export async function runAutonomousSwarmCycle(
     if (quantity <= 0) continue;
 
     const excludedSupplierIds: string[] = [];
-    let selectedPlan: {
+    interface SelectedDispatchPlan {
       supplier: SupplierWarehouse;
       allocatedQty: number;
       matchReasoning: string;
@@ -295,9 +297,11 @@ export async function runAutonomousSwarmCycle(
       distanceKm: number;
       etaMinutes: number;
       safetyScore: number;
-    } | null = null;
+    }
+    const selectedPlans: SelectedDispatchPlan[] = [];
 
-    // Negotiate across up to 3 candidate suppliers if SAFE_ROUTE_NAVIGATOR issues ROUTE_VETO
+    // Negotiate across up to 3 candidate suppliers if SAFE_ROUTE_NAVIGATOR issues ROUTE_VETO,
+    // and split automatically across the top 2 safe warehouses if one depot lacks full stock.
     for (let attempt = 0; attempt < 3; attempt++) {
       const match = matchBestSupplier(hub, category, quantity, suppliers, hazards, {
         isColdChain,
@@ -376,7 +380,7 @@ export async function runAutonomousSwarmCycle(
         }
       }
 
-      selectedPlan = {
+      const primaryPlan: SelectedDispatchPlan = {
         supplier: match.supplier,
         allocatedQty: Math.min(match.allocatedQuantity, candidateVeh.vehicle.capacityUnits),
         matchReasoning: match.reasoning,
@@ -388,13 +392,14 @@ export async function runAutonomousSwarmCycle(
         etaMinutes: candidateVeh.etaMinutes,
         safetyScore: candidateVeh.safetyScore,
       };
+      selectedPlans.push(primaryPlan);
 
       agentLogs.push({
         id: `LOG-SO-${stamp}-${hub.id}`,
         timestamp: nowIso,
         agentRole: 'SUPPLIER_OPTIMIZER',
         action: isColdChain ? 'COLD_CHAIN_SUPPLIER_MATCH' : 'MATCH_REGIONAL_INVENTORY',
-        reasoning: `Reserved ${selectedPlan.allocatedQty} ${category} from ${match.supplier.id} for ${hub.name} (${hub.urgency}).`,
+        reasoning: `Reserved ${primaryPlan.allocatedQty} ${category} from ${match.supplier.id} for ${hub.name} (${hub.urgency}).`,
         targetEntityId: match.supplier.id,
         confidence: 0.94,
         eventType: isColdChain ? 'COLD_CHAIN_PRIORITY' : 'HANDOFF',
@@ -407,132 +412,184 @@ export async function runAutonomousSwarmCycle(
         agentRole: 'SAFE_ROUTE_NAVIGATOR',
         action: directIntersected ? 'ROUTE_VETO_DETOUR_VERIFIED' : 'VALIDATE_CORRIDOR_SAFETY',
         reasoning: directIntersected
-          ? `Vetoed direct flooded path from ${match.supplier.id}; verified safe bypass (${selectedPlan.distanceKm} km, ETA ${selectedPlan.etaMinutes}m, safety ${selectedPlan.safetyScore}/100).`
-          : `Verified clear corridor ${match.supplier.id} -> ${hub.id} (${selectedPlan.distanceKm} km, ETA ${selectedPlan.etaMinutes}m, safety ${selectedPlan.safetyScore}/100).`,
+          ? `Vetoed direct flooded path from ${match.supplier.id}; verified safe bypass (${primaryPlan.distanceKm} km, ETA ${primaryPlan.etaMinutes}m, safety ${primaryPlan.safetyScore}/100).`
+          : `Verified clear corridor ${match.supplier.id} -> ${hub.id} (${primaryPlan.distanceKm} km, ETA ${primaryPlan.etaMinutes}m, safety ${primaryPlan.safetyScore}/100).`,
         targetEntityId: candidateVeh.vehicle.id,
-        confidence: Number((selectedPlan.safetyScore / 100).toFixed(2)),
+        confidence: Number((primaryPlan.safetyScore / 100).toFixed(2)),
         eventType: directIntersected ? 'ROUTE_VETO' : 'INFO',
       });
+
+      // Multi-Warehouse Split-Fulfillment across top 2 safe depots when primary depot lacks full stock
+      const secondSplit = match.splits[1];
+      if (primaryPlan.allocatedQty < quantity && secondSplit && secondSplit.quantity > 0) {
+        const remainingVehicles = vehicles.filter(
+          (v) => v.status === 'IDLE' && v.id !== primaryPlan.vehicle.id
+        );
+        const splitVeh = selectBestVehicleForOrder(
+          remainingVehicles,
+          secondSplit.supplier,
+          hub,
+          category,
+          secondSplit.quantity,
+          hazards,
+          { isColdChain, spoilageMinutesRemaining }
+        );
+        if (splitVeh && splitVeh.safetyScore >= 75) {
+          const splitDirect: [number, number][] = [
+            [secondSplit.supplier.lng, secondSplit.supplier.lat],
+            [hub.lng, hub.lat],
+          ];
+          const splitBlocked = isRouteIntersectingHazard(splitDirect, hazards);
+          const splitQty = Math.min(secondSplit.quantity, splitVeh.vehicle.capacityUnits);
+          selectedPlans.push({
+            supplier: secondSplit.supplier,
+            allocatedQty: splitQty,
+            matchReasoning: `[SPLIT-FULFILLMENT] Secondary convoy from ${secondSplit.supplier.name} supplying ${splitQty} ${category}.`,
+            counterfactual: `Primary depot ${primaryPlan.supplier.id} covered ${primaryPlan.allocatedQty}/${quantity}; split remaining ${splitQty} via ${secondSplit.supplier.id} instead of waiting for single-depot restock.`,
+            vehicle: splitVeh.vehicle,
+            route: splitVeh.route,
+            blockedDirect: splitBlocked ? splitDirect : undefined,
+            distanceKm: splitVeh.distanceKm,
+            etaMinutes: splitVeh.etaMinutes,
+            safetyScore: splitVeh.safetyScore,
+          });
+
+          agentLogs.push({
+            id: `LOG-SO-${stamp}-${hub.id}-SPLIT2`,
+            timestamp: nowIso,
+            agentRole: 'SUPPLIER_OPTIMIZER',
+            action: 'SPLIT_WAREHOUSE_ALLOCATION',
+            reasoning: `Split fulfillment: ${primaryPlan.supplier.id} (${primaryPlan.allocatedQty}) + ${secondSplit.supplier.id} (${splitQty}) ${category} dispatched in parallel.`,
+            targetEntityId: secondSplit.supplier.id,
+            confidence: 0.93,
+            eventType: 'HANDOFF',
+            counterfactual: `Dual-depot split cut time-to-full-relief by eliminating sequential replenishment delays.`,
+          });
+        }
+      }
+
       break;
     }
 
-    if (!selectedPlan) continue;
+    if (selectedPlans.length === 0) continue;
 
     // AGENT 4: SWARM_COORDINATOR + Deterministic Guardrail Verification
-    const orderId = `ORD-SWM-${stamp}${dispatchesCreated + 1}`;
-    const candidateOrder: ReliefOrder = {
-      id: orderId,
-      supplierId: selectedPlan.supplier.id,
-      hubId: hub.id,
-      vehicleId: selectedPlan.vehicle.id,
-      items: { [category]: selectedPlan.allocatedQty },
-      status: 'APPROVED_BY_SWARM',
-      routeSafetyScore: selectedPlan.safetyScore,
-      isColdChain,
-      spoilageMinutesRemaining,
-      createdAt: nowIso,
-      distanceKm: selectedPlan.distanceKm,
-      etaMinutes: selectedPlan.etaMinutes,
-      reasoning: `${selectedPlan.matchReasoning} Guardrail-approved dispatch via ${selectedPlan.vehicle.callsign}.`,
-      counterfactual: selectedPlan.counterfactual,
-    };
+    for (const selectedPlan of selectedPlans) {
+      const orderId = `ORD-SWM-${stamp}${dispatchesCreated + 1}`;
+      const candidateOrder: ReliefOrder = {
+        id: orderId,
+        supplierId: selectedPlan.supplier.id,
+        hubId: hub.id,
+        vehicleId: selectedPlan.vehicle.id,
+        items: { [category]: selectedPlan.allocatedQty },
+        status: 'APPROVED_BY_SWARM',
+        routeSafetyScore: selectedPlan.safetyScore,
+        isColdChain,
+        spoilageMinutesRemaining,
+        createdAt: nowIso,
+        distanceKm: selectedPlan.distanceKm,
+        etaMinutes: selectedPlan.etaMinutes,
+        reasoning: `${selectedPlan.matchReasoning} Guardrail-approved dispatch via ${selectedPlan.vehicle.callsign}.`,
+        counterfactual: selectedPlan.counterfactual,
+      };
 
-    const guardrailCheck = validateDispatchGuardrail({
-      order: candidateOrder,
-      supplier: selectedPlan.supplier,
-      vehicle: selectedPlan.vehicle,
-      routeWaypoints: selectedPlan.route,
-      hazards,
-    });
+      const guardrailCheck = validateDispatchGuardrail({
+        order: candidateOrder,
+        supplier: selectedPlan.supplier,
+        vehicle: selectedPlan.vehicle,
+        routeWaypoints: selectedPlan.route,
+        hazards,
+      });
 
-    if (!guardrailCheck.allowed) {
-      candidateOrder.status = 'REJECTED_BY_GUARDRAIL';
+      if (!guardrailCheck.allowed) {
+        candidateOrder.status = 'REJECTED_BY_GUARDRAIL';
+        orders.unshift(candidateOrder);
+
+        auditRecords.push(
+          createAuditRecord({
+            actor: 'GUARDRAIL_ENFORCER',
+            decisionType: 'DISPATCH_REJECTED',
+            verdict: 'BLOCK',
+            entityId: orderId,
+            rule: guardrailCheck.checkedRules.join(','),
+            details: guardrailCheck.summary,
+          })
+        );
+
+        agentLogs.push({
+          id: `LOG-SC-${stamp}-${orderId}-BLK`,
+          timestamp: nowIso,
+          agentRole: 'SWARM_COORDINATOR',
+          action: 'GUARDRAIL_BLOCK',
+          reasoning: guardrailCheck.summary,
+          targetEntityId: orderId,
+          confidence: 0.99,
+          eventType: 'GUARDRAIL_BLOCK',
+        });
+        continue;
+      }
+
+      // Reserve stock & assign vehicle cleanly
+      selectedPlan.supplier.inventory[category] = Math.max(
+        0,
+        selectedPlan.supplier.inventory[category] - selectedPlan.allocatedQty
+      );
+      selectedPlan.supplier.dispatchCapacity = Math.max(
+        0,
+        selectedPlan.supplier.dispatchCapacity - 1
+      );
+      hub.requiredSupplies[category] = Math.max(
+        0,
+        hub.requiredSupplies[category] - selectedPlan.allocatedQty
+      );
+
+      selectedPlan.vehicle.status = selectedPlan.blockedDirect ? 'REROUTING' : 'EN_ROUTE';
+      selectedPlan.vehicle.assignedOrderId = orderId;
+      selectedPlan.vehicle.lat = selectedPlan.supplier.lat;
+      selectedPlan.vehicle.lng = selectedPlan.supplier.lng;
+      selectedPlan.vehicle.currentRoute = selectedPlan.route;
+      selectedPlan.vehicle.blockedRoute = selectedPlan.blockedDirect;
+      selectedPlan.vehicle.etaMinutes = selectedPlan.etaMinutes;
+      selectedPlan.vehicle.speedKmh = isColdChain ? 52 : 46;
+      selectedPlan.vehicle.routeSafetyScore = selectedPlan.safetyScore;
+      if (isColdChain) {
+        selectedPlan.vehicle.cargoTempC = selectedPlan.vehicle.cargoTempC ?? 2.4;
+        selectedPlan.vehicle.coldChainSupported = true;
+      }
+
       orders.unshift(candidateOrder);
+      dispatchesCreated++;
 
       auditRecords.push(
         createAuditRecord({
           actor: 'GUARDRAIL_ENFORCER',
-          decisionType: 'DISPATCH_REJECTED',
-          verdict: 'BLOCK',
+          decisionType: 'DISPATCH_APPROVED',
+          verdict: 'PASS',
           entityId: orderId,
-          rule: guardrailCheck.checkedRules.join(','),
+          rule: guardrailCheck.checkedRules.join(' | '),
           details: guardrailCheck.summary,
+          metadata: {
+            safetyScore: selectedPlan.safetyScore,
+            isColdChain,
+            etaMinutes: selectedPlan.etaMinutes,
+          },
         })
       );
 
       agentLogs.push({
-        id: `LOG-SC-${stamp}-${orderId}-BLK`,
+        id: `LOG-SC-${stamp}-${orderId}`,
         timestamp: nowIso,
         agentRole: 'SWARM_COORDINATOR',
-        action: 'GUARDRAIL_BLOCK',
-        reasoning: guardrailCheck.summary,
+        action: 'DISPATCH_APPROVED',
+        reasoning: `Approved ${orderId}: ${selectedPlan.vehicle.callsign} carrying ${selectedPlan.allocatedQty} ${category} to ${hub.name} (ETA ${selectedPlan.etaMinutes}m${
+          isColdChain ? `, TTL ${spoilageMinutesRemaining}m` : ''
+        }).`,
         targetEntityId: orderId,
-        confidence: 0.99,
-        eventType: 'GUARDRAIL_BLOCK',
+        confidence: 0.96,
+        eventType: 'GUARDRAIL_PASS',
+        counterfactual: selectedPlan.counterfactual,
       });
-      continue;
     }
-
-    // Reserve stock & assign vehicle cleanly
-    selectedPlan.supplier.inventory[category] = Math.max(
-      0,
-      selectedPlan.supplier.inventory[category] - selectedPlan.allocatedQty
-    );
-    selectedPlan.supplier.dispatchCapacity = Math.max(
-      0,
-      selectedPlan.supplier.dispatchCapacity - 1
-    );
-    hub.requiredSupplies[category] = Math.max(
-      0,
-      hub.requiredSupplies[category] - selectedPlan.allocatedQty
-    );
-
-    selectedPlan.vehicle.status = selectedPlan.blockedDirect ? 'REROUTING' : 'EN_ROUTE';
-    selectedPlan.vehicle.assignedOrderId = orderId;
-    selectedPlan.vehicle.lat = selectedPlan.supplier.lat;
-    selectedPlan.vehicle.lng = selectedPlan.supplier.lng;
-    selectedPlan.vehicle.currentRoute = selectedPlan.route;
-    selectedPlan.vehicle.blockedRoute = selectedPlan.blockedDirect;
-    selectedPlan.vehicle.etaMinutes = selectedPlan.etaMinutes;
-    selectedPlan.vehicle.speedKmh = isColdChain ? 52 : 46;
-    selectedPlan.vehicle.routeSafetyScore = selectedPlan.safetyScore;
-    if (isColdChain) {
-      selectedPlan.vehicle.cargoTempC = selectedPlan.vehicle.cargoTempC ?? 2.4;
-      selectedPlan.vehicle.coldChainSupported = true;
-    }
-
-    orders.unshift(candidateOrder);
-    dispatchesCreated++;
-
-    auditRecords.push(
-      createAuditRecord({
-        actor: 'GUARDRAIL_ENFORCER',
-        decisionType: 'DISPATCH_APPROVED',
-        verdict: 'PASS',
-        entityId: orderId,
-        rule: guardrailCheck.checkedRules.join(' | '),
-        details: guardrailCheck.summary,
-        metadata: {
-          safetyScore: selectedPlan.safetyScore,
-          isColdChain,
-          etaMinutes: selectedPlan.etaMinutes,
-        },
-      })
-    );
-
-    agentLogs.push({
-      id: `LOG-SC-${stamp}-${orderId}`,
-      timestamp: nowIso,
-      agentRole: 'SWARM_COORDINATOR',
-      action: 'DISPATCH_APPROVED',
-      reasoning: `Approved ${orderId}: ${selectedPlan.vehicle.callsign} carrying ${selectedPlan.allocatedQty} ${category} to ${hub.name} (ETA ${selectedPlan.etaMinutes}m${
-        isColdChain ? `, TTL ${spoilageMinutesRemaining}m` : ''
-      }).`,
-      targetEntityId: orderId,
-      confidence: 0.96,
-      eventType: 'GUARDRAIL_PASS',
-      counterfactual: selectedPlan.counterfactual,
-    });
   }
 
   if (dispatchesCreated === 0 && compromisedVehicles.length === 0) {

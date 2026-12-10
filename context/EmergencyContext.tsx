@@ -18,6 +18,8 @@ import {
   INITIAL_SWARM_LOGS,
   INITIAL_VEHICLES,
 } from '@/data/logisticsData';
+import { completeVehicleDelivery } from '@/lib/agents/deliveryCompletion';
+import { runAutonomousWatchdogSweep } from '@/lib/agents/watchdog';
 import { fieldRequestSchema } from '@/lib/schemas/api';
 import { sounds } from '@/lib/soundEffects';
 import {
@@ -57,11 +59,11 @@ interface EmergencyContextType {
   offlineQueue: SwarmScenarioEvent[];
   syncOfflineQueue: () => Promise<void>;
 
-  // Auto-authenticated evaluator state
-  isAdminAuthenticated: boolean;
-  adminAuthModalOpen: boolean;
-  setAdminAuthModalOpen: (open: boolean) => void;
-  loginAdmin: () => boolean;
+  // Continuous 15s Auto-Swarm Watchdog & Closed-Loop Arrival
+  autoSwarmActive: boolean;
+  toggleAutoSwarm: () => void;
+  watchdogCountdownSec: number;
+  handleVehicleArrive: (vehicleId: string) => void;
 
   // Domain Entities
   suppliers: SupplierWarehouse[];
@@ -145,8 +147,17 @@ export const EmergencyProvider: React.FC<{ children: React.ReactNode }> = ({
   const [isOffline, setIsOffline] = useState<boolean>(false);
   const [offlineQueue, setOfflineQueue] = useState<SwarmScenarioEvent[]>([]);
 
-  const [isAdminAuthenticated] = useState<boolean>(true);
-  const [adminAuthModalOpen, setAdminAuthModalOpen] = useState<boolean>(false);
+  const [isSwarmRunning, setIsSwarmRunning] = useState<boolean>(false);
+  const [isAutoMotionActive, setIsAutoMotionActive] = useState<boolean>(true);
+  const [autoSwarmActive, setAutoSwarmActive] = useState<boolean>(true);
+  const [watchdogCountdownSec, setWatchdogCountdownSec] = useState<number>(15);
+  const [mapStyleMode, setMapStyleMode] = useState<MapStyleMode>('dark');
+  const [fieldTickets, setFieldTickets] = useState<FieldTicket[]>(INITIAL_FIELD_TICKETS);
+  const [activeDepartment, setActiveDepartment] =
+    useState<SupervisorDepartment | null>(null);
+
+  const [copilotResponse, setCopilotResponse] = useState<CopilotResponse | null>(null);
+  const [isCopilotLoading, setIsCopilotLoading] = useState<boolean>(false);
 
   const [suppliers, setSuppliers] = useState<SupplierWarehouse[]>(INITIAL_SUPPLIERS);
   const [hubs, setHubs] = useState<ReliefHub[]>(INITIAL_RELIEF_HUBS);
@@ -164,27 +175,17 @@ export const EmergencyProvider: React.FC<{ children: React.ReactNode }> = ({
   const [persistenceMode, setPersistenceMode] = useState<'FIRESTORE' | 'IN_MEMORY'>(
     'IN_MEMORY'
   );
-  const [isSwarmRunning, setIsSwarmRunning] = useState<boolean>(false);
-  const [isAutoMotionActive, setIsAutoMotionActive] = useState<boolean>(true);
-  const [mapStyleMode, setMapStyleMode] = useState<MapStyleMode>('dark');
-  const [fieldTickets, setFieldTickets] = useState<FieldTicket[]>(INITIAL_FIELD_TICKETS);
-  const [activeDepartment, setActiveDepartment] =
-    useState<SupervisorDepartment | null>(null);
-
-  const [copilotResponse, setCopilotResponse] = useState<CopilotResponse | null>(null);
-  const [isCopilotLoading, setIsCopilotLoading] = useState<boolean>(false);
-
   const [selectedSupplierId, setSelectedSupplierId] = useState<string | null>(
-    INITIAL_SUPPLIERS[0].id
+    INITIAL_SUPPLIERS[0]?.id ?? null
   );
   const [selectedHubId, setSelectedHubId] = useState<string | null>(
-    INITIAL_RELIEF_HUBS[0].id
+    INITIAL_RELIEF_HUBS[0]?.id ?? null
   );
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(
-    INITIAL_VEHICLES[1].id
+    INITIAL_VEHICLES[1]?.id ?? null
   );
   const [selectedHazardId, setSelectedHazardId] = useState<string | null>(
-    INITIAL_HAZARDS[0].id
+    INITIAL_HAZARDS[0]?.id ?? null
   );
 
   const routeStepRef = useRef<Record<string, number>>({});
@@ -201,9 +202,12 @@ export const EmergencyProvider: React.FC<{ children: React.ReactNode }> = ({
     });
   }, []);
 
-  const loginAdmin = useCallback(() => {
-    setAdminAuthModalOpen(false);
-    return true;
+  const toggleAutoSwarm = useCallback(() => {
+    setAutoSwarmActive((prev) => {
+      const next = !prev;
+      if (next) setWatchdogCountdownSec(15);
+      return next;
+    });
   }, []);
 
   const refreshWeather = useCallback(async (lat = 17.415, lng = 78.445) => {
@@ -287,6 +291,7 @@ export const EmergencyProvider: React.FC<{ children: React.ReactNode }> = ({
           const t = nextStep - segIdx;
           const p1 = veh.currentRoute[segIdx];
           const p2 = veh.currentRoute[Math.min(segIdx + 1, veh.currentRoute.length - 1)];
+          if (!p1 || !p2) return veh;
 
           return {
             ...veh,
@@ -735,21 +740,23 @@ export const EmergencyProvider: React.FC<{ children: React.ReactNode }> = ({
       const category = payload.category ?? 'MEDICAL_KITS';
       const qty = payload.quantity ?? 400;
       const targetHub =
-        snapshot.hubs.find((h) => h.id === payload.hubId) ||
+        snapshot.hubs.find((h) => h.id === payload.hubId) ??
         snapshot.hubs[0];
-      const syntheticHubId = payload.hubId ? targetHub.id : `HUB-USR-${suffix}`;
+      const syntheticHubId =
+        payload.hubId && targetHub ? targetHub.id : `HUB-USR-${suffix}`;
 
-      const updatedHub: ReliefHub = payload.hubId
-        ? {
-            ...targetHub,
-            urgency: payload.urgency,
-            coldChainUrgent: category === 'MEDICAL_KITS' || targetHub.coldChainUrgent,
-            requiredSupplies: {
-              ...targetHub.requiredSupplies,
-              [category]: (targetHub.requiredSupplies[category] ?? 0) + qty,
-            },
-          }
-        : {
+      const updatedHub: ReliefHub =
+        payload.hubId && targetHub
+          ? {
+              ...targetHub,
+              urgency: payload.urgency,
+              coldChainUrgent: category === 'MEDICAL_KITS' || targetHub.coldChainUrgent,
+              requiredSupplies: {
+                ...targetHub.requiredSupplies,
+                [category]: (targetHub.requiredSupplies[category] ?? 0) + qty,
+              },
+            }
+          : {
             id: syntheticHubId,
             name: payload.locationLabel,
             region: 'Field Request',
@@ -809,6 +816,9 @@ export const EmergencyProvider: React.FC<{ children: React.ReactNode }> = ({
           snapshot.vehicles.find(
             (v) => v.status === 'IDLE' && v.type !== 'POLICE_ESCORT'
           ) ?? snapshot.vehicles[0];
+        if (!fallbackSup || !fallbackVeh) {
+          return { ok: false, error: 'No regional vehicles or suppliers available.' };
+        }
         const fallbackOrderId = `ORD-USR-${suffix}`;
         matchedOrder = {
           id: fallbackOrderId,
@@ -1030,6 +1040,76 @@ export const EmergencyProvider: React.FC<{ children: React.ReactNode }> = ({
     [audioMuted, fieldTickets, recalculateSafeRoute, runSwarmCycle]
   );
 
+  const handleVehicleArrive = useCallback(
+    (vehicleId: string) => {
+      const snapshot = stateRef.current;
+      const outcome = completeVehicleDelivery({
+        vehicleId,
+        vehicles: snapshot.vehicles,
+        orders: snapshot.orders,
+        hubs: snapshot.hubs,
+      });
+
+      if (!outcome.completed) return;
+
+      setVehicles(outcome.vehicles);
+      setOrders(outcome.orders);
+      setHubs(outcome.hubs);
+      if (outcome.newLog) {
+        setSwarmLogs((prev) => [outcome.newLog!, ...prev].slice(0, 60));
+      }
+      if (outcome.newAudit) {
+        setAuditRecords((prev) => [outcome.newAudit!, ...prev].slice(0, 60));
+      }
+      if (outcome.deliveredOrderId) {
+        setFieldTickets((prev) =>
+          prev.map((t) =>
+            t.linkedOrderId === outcome.deliveredOrderId
+              ? { ...t, status: 'RESOLVED' }
+              : t
+          )
+        );
+      }
+      if (!audioMuted) {
+        sounds.playSuccessTone();
+      }
+    },
+    [audioMuted]
+  );
+
+  // Continuous 15-Second Autonomous Watchdog Loop
+  useEffect(() => {
+    if (!autoSwarmActive || isOffline) return;
+
+    const timer = setInterval(() => {
+      setWatchdogCountdownSec((prev) => {
+        if (prev > 1) return prev - 1;
+
+        const snapshot = stateRef.current;
+        const sweep = runAutonomousWatchdogSweep({
+          vehicles: snapshot.vehicles,
+          orders: snapshot.orders,
+          hubs: snapshot.hubs,
+          hazards: snapshot.hazards,
+        });
+
+        if (sweep.reroutedVehicleIds.length > 0) {
+          setVehicles(sweep.vehicles);
+          setOrders(sweep.orders);
+          setSwarmLogs((l) => [...sweep.logs, ...l].slice(0, 60));
+          setAuditRecords((a) => [...sweep.audits, ...a].slice(0, 60));
+        }
+
+        if (sweep.shouldTriggerDispatch && !isSwarmRunning) {
+          void runSwarmCycle('ROUTINE_CYCLE');
+        }
+        return 15;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [autoSwarmActive, isOffline, isSwarmRunning, runSwarmCycle]);
+
   return (
     <EmergencyContext.Provider
       value={{
@@ -1041,10 +1121,10 @@ export const EmergencyProvider: React.FC<{ children: React.ReactNode }> = ({
         toggleOfflineMode,
         offlineQueue,
         syncOfflineQueue,
-        isAdminAuthenticated,
-        adminAuthModalOpen,
-        setAdminAuthModalOpen,
-        loginAdmin,
+        autoSwarmActive,
+        toggleAutoSwarm,
+        watchdogCountdownSec,
+        handleVehicleArrive,
         suppliers,
         hubs,
         hazards,

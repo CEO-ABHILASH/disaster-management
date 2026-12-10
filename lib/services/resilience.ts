@@ -40,6 +40,7 @@ export class TTLCache<T> {
   }
 }
 
+/** Rate-limiter token decision metadata returned by {@link TokenBucketRateLimiter.consume}. */
 export interface RateLimitDecision {
   allowed: boolean;
   remaining: number;
@@ -103,6 +104,7 @@ export class TokenBucketRateLimiter {
   }
 }
 
+/** Retry and timeout configuration for {@link fetchWithRetry}. */
 export interface RetryOptions {
   timeoutMs?: number;
   retries?: number;
@@ -153,10 +155,14 @@ export async function fetchWithRetry(
   throw lastError instanceof Error ? lastError : new Error('External request failed');
 }
 
+/**
+ * Extracts a client identifier from forwarding headers for per-IP rate limiting.
+ */
 export function extractClientIp(headers: Headers): string {
   const forwarded = headers.get('x-forwarded-for');
   if (forwarded) {
-    return forwarded.split(',')[0].trim();
+    const firstIp = forwarded.split(',')[0]?.trim();
+    if (firstIp) return firstIp;
   }
   return headers.get('x-real-ip') || 'local-client';
 }
