@@ -2,17 +2,29 @@
 
 import React from 'react';
 
+export type RadarVectorKind = 'console' | 'portal' | 'supervisor' | 'map' | null;
+
 interface RadarSweepProps {
   activeHazards?: number;
   activeConvoys?: number;
+  highlightedVector?: RadarVectorKind;
   className?: string;
 }
 
 export const RadarSweep: React.FC<RadarSweepProps> = ({
   activeHazards = 3,
   activeConvoys = 4,
+  highlightedVector = null,
   className = '',
 }) => {
+  const vectorColor =
+    highlightedVector === 'supervisor'
+      ? '#34d399'
+      : highlightedVector === 'portal'
+      ? '#f59e0b'
+      : highlightedVector === 'map'
+      ? '#60a5fa'
+      : '#22d3ee';
   return (
     <div
       className={`relative flex items-center justify-center ${className}`}
@@ -52,13 +64,13 @@ export const RadarSweep: React.FC<RadarSweepProps> = ({
         <path
           d="M 46 156 Q 108 48 176 130"
           fill="none"
-          stroke="#10b981"
-          strokeWidth="2"
-          strokeDasharray="5 4"
+          stroke={highlightedVector ? vectorColor : '#10b981'}
+          strokeWidth={highlightedVector ? '3' : '2'}
+          strokeDasharray={highlightedVector ? undefined : '5 4'}
         />
-        <circle cx="46" cy="156" r="4" fill="#34d399" />
-        <circle cx="114" cy="88" r="4.5" fill="#22d3ee" />
-        <circle cx="176" cy="130" r="4" fill="#38bdf8" />
+        <circle cx="46" cy="156" r={highlightedVector ? '5.5' : '4'} fill="#34d399" />
+        <circle cx="114" cy="88" r={highlightedVector ? '6' : '4.5'} fill={vectorColor} />
+        <circle cx="176" cy="130" r={highlightedVector ? '5.5' : '4'} fill="#38bdf8" />
         <circle cx="110" cy="110" r="3" fill="#22d3ee" />
       </svg>
     </div>

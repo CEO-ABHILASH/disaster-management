@@ -174,12 +174,26 @@ button, input, optgroup, select, textarea, a, p, span {
   color: #38bdf8 !important;
 }
 
+@keyframes cta-border-glow {
+  0%, 100% {
+    box-shadow: 0 0 14px rgba(34, 211, 238, 0.35), inset 0 0 0 1px rgba(103, 232, 249, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 24px rgba(16, 185, 129, 0.5), inset 0 0 0 1px rgba(165, 243, 252, 0.85);
+  }
+}
+
+.cta-shimmer-glow {
+  animation: cta-border-glow 2.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-marquee,
   .radar-sweep-anim,
   .beacon-glow-anim,
   .tactical-pulse-ring,
-  .tactical-siren-flash {
+  .tactical-siren-flash,
+  .cta-shimmer-glow {
     animation: none !important;
   }
 }

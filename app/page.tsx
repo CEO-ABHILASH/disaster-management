@@ -1,13 +1,15 @@
 'use client';
 
 import React from 'react';
-import { LandingHero } from '@/components/landing/LandingHero';
+import { HeroSection } from '@/components/landing/HeroSection';
 import { LandingSections } from '@/components/landing/LandingSections';
+import { LiveGridBackdrop } from '@/components/landing/LiveGridBackdrop';
 
 export default function Home() {
   return (
-    <div className="w-full min-h-full">
-      <LandingHero />
+    <div className="relative w-full min-h-full">
+      <LiveGridBackdrop />
+      <HeroSection />
       <LandingSections />
     </div>
   );
