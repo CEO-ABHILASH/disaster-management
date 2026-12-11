@@ -115,6 +115,19 @@ export const LiveConvoyTracker: React.FC<LiveConvoyTrackerProps> = ({
 
   const activeStep = getOrderStepIndex(trackedOrder);
   const fallbackCenter: [number, number] = CITIES_DATA[0]?.center ?? [78.4867, 17.385];
+  const trackerHubLat = trackedHub?.lat ?? fallbackCenter[1];
+  const trackerHubLng = trackedHub?.lng ?? fallbackCenter[0];
+  const trackerHubName = trackedHub?.name ?? 'Hyderabad Metro';
+  const trackerCityPreset = useMemo(
+    () => ({
+      id: 'tracker-focus',
+      name: trackerHubName,
+      center: [trackerHubLng, trackerHubLat] as [number, number],
+      zoom: 11.4,
+      regionLabel: 'Convoy Approach Preview',
+    }),
+    [trackerHubName, trackerHubLng, trackerHubLat]
+  );
 
   return (
     <section
@@ -274,15 +287,7 @@ export const LiveConvoyTracker: React.FC<LiveConvoyTrackerProps> = ({
             <div className="h-[320px] rounded-2xl overflow-hidden border border-slate-800">
               <MapErrorBoundary fallbackHeightClass="h-[320px]">
                 <LiveResponseMap
-                  selectedCity={{
-                    id: 'tracker-focus',
-                    name: trackedHub?.name ?? 'Hyderabad Metro',
-                    center: trackedHub
-                      ? [trackedHub.lng, trackedHub.lat]
-                      : fallbackCenter,
-                    zoom: 11.4,
-                    regionLabel: 'Convoy Approach Preview',
-                  }}
+                  selectedCity={trackerCityPreset}
                   suppliers={suppliers}
                   hubs={hubs}
                   hazards={hazards}

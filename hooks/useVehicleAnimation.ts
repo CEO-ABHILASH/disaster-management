@@ -2,33 +2,44 @@
 
 import { MutableRefObject, useEffect, useRef } from 'react';
 import type L from 'leaflet';
-import { interpolatePointAlongRoute } from '@/lib/tools/geo';
+import {
+  interpolatePointAlongRoute,
+  smoothBearingAngle,
+} from '@/lib/tools/geo';
 import { LogisticsVehicle } from '@/types';
 
 export interface UseVehicleAnimationOptions {
   mapLoaded: boolean;
   isSimPlaying: boolean;
-  simSpeed: 1 | 2 | 5;
+  simSpeed: 1 | 2 | 4;
   showVehicles: boolean;
+  mapInstanceRef: MutableRefObject<L.Map | null>;
+  followVehicleIdRef: MutableRefObject<string | null>;
   vehiclesRef: MutableRefObject<LogisticsVehicle[]>;
   vehicleMarkersRef: MutableRefObject<Map<string, L.Marker>>;
   routeProgressRef: MutableRefObject<Record<string, number>>;
+  smoothBearingsRef: MutableRefObject<Record<string, number>>;
   arrivedDispatchedRef: MutableRefObject<Set<string>>;
   onVehicleArriveRef: MutableRefObject<((vehicleId: string) => void) | undefined>;
 }
 
 /**
- * Animates Leaflet vehicle markers along active safe routes using requestAnimationFrame,
- * updating directional SVG bearings and triggering closed-loop arrival transitions cleanly.
+ * Decoupled 60fps imperative Leaflet marker animator:
+ * - Updates marker coordinates via `marker.setLatLng` without React re-renders.
+ * - Interpolates vehicle headings via shortest-angle `smoothBearingAngle` on `.vehicle-rotator`.
+ * - Optionally pans camera smoothly to a followed unit until user zoom/drag clears auto-follow.
  */
 export function useVehicleAnimation({
   mapLoaded,
   isSimPlaying,
   simSpeed,
   showVehicles,
+  mapInstanceRef,
+  followVehicleIdRef,
   vehiclesRef,
   vehicleMarkersRef,
   routeProgressRef,
+  smoothBearingsRef,
   arrivedDispatchedRef,
   onVehicleArriveRef,
 }: UseVehicleAnimationOptions): void {
@@ -82,11 +93,23 @@ export function useVehicleAnimation({
         const pos = interpolatePointAlongRoute(veh.currentRoute, nextProg);
         marker.setLatLng([pos.lat, pos.lng]);
 
+        const prevAngle = smoothBearingsRef.current[veh.id] ?? pos.bearing;
+        const nextAngle = smoothBearingAngle(prevAngle, pos.bearing, 0.15);
+        smoothBearingsRef.current[veh.id] = nextAngle;
+
         const rotator = marker
           .getElement?.()
-          ?.querySelector('.resqai-vehicle-rotator') as HTMLElement | null;
+          ?.querySelector('.vehicle-rotator') as HTMLElement | null;
         if (rotator) {
-          rotator.style.transform = `rotate(${pos.bearing}deg)`;
+          rotator.style.transform = `rotate(${nextAngle.toFixed(1)}deg)`;
+        }
+
+        if (
+          followVehicleIdRef.current === veh.id &&
+          mapInstanceRef.current &&
+          typeof mapInstanceRef.current.panTo === 'function'
+        ) {
+          mapInstanceRef.current.panTo([pos.lat, pos.lng], { animate: false });
         }
       });
 
@@ -100,9 +123,12 @@ export function useVehicleAnimation({
     isSimPlaying,
     simSpeed,
     showVehicles,
+    mapInstanceRef,
+    followVehicleIdRef,
     vehiclesRef,
     vehicleMarkersRef,
     routeProgressRef,
+    smoothBearingsRef,
     arrivedDispatchedRef,
     onVehicleArriveRef,
   ]);

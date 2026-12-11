@@ -1,8 +1,8 @@
 import { LogisticsVehicle, MapStyleMode, ReliefOrder } from '@/types';
 
 /**
- * Generates an inline directional SVG pointing North (0 deg), allowing
- * hardware-accelerated CSS rotation (`transform: rotate(${bearing}deg)`) along roads.
+ * Generates an inline directional SVG pointing North (0 deg), rotated imperatively inside
+ * `.vehicle-rotator` via `requestAnimationFrame` without interfering with Leaflet marker transforms.
  */
 export function buildVehicleSvg(type: LogisticsVehicle['type']): string {
   if (type === 'MEDICAL_COLD_CHAIN') {
@@ -43,7 +43,6 @@ export function buildVehicleSvg(type: LogisticsVehicle['type']): string {
     `;
   }
 
-  // HEAVY_TRUCK
   return `
     <svg width="34" height="34" viewBox="0 0 34 34" fill="none" aria-hidden="true">
       <rect x="8.5" y="3" width="17" height="28" rx="3.5" fill="#082F49" stroke="#22D3EE" stroke-width="1.8" />
@@ -55,6 +54,11 @@ export function buildVehicleSvg(type: LogisticsVehicle['type']): string {
   `;
 }
 
+/**
+ * Builds isolated two-layer L.divIcon inner markup:
+ * - `.vehicle-rotator` holds the SVG + GPU opacity beacon halos (no CSS transform transitions)
+ * - upright callsign + cold-chain temperature pill sit cleanly beneath without rotating.
+ */
 export function buildVehicleMarkerInnerHtml(params: {
   vehicle: LogisticsVehicle;
   linkedOrder?: ReliefOrder;
@@ -81,9 +85,12 @@ export function buildVehicleMarkerInnerHtml(params: {
     ? '#ef4444'
     : '#38bdf8';
 
-  const haloClass =
-    vehicle.status !== 'IDLE' && (isCold || isPolice)
-      ? 'tactical-siren-flash'
+  const gpuHalo =
+    vehicle.status !== 'IDLE' && isCold
+      ? `<span class="cold-chain-halo" style="position:absolute;inset:-4px;border-radius:9999px;border:2px solid rgba(239,68,68,0.85);background:rgba(248,113,113,0.16);pointer-events:none;"></span>`
+      : vehicle.status !== 'IDLE' && isPolice
+      ? `<span class="police-strobe-halo-red" style="position:absolute;inset:-4px;border-radius:9999px;border:2px solid rgba(239,68,68,0.9);pointer-events:none;"></span>
+         <span class="police-strobe-halo-blue" style="position:absolute;inset:-4px;border-radius:9999px;border:2px solid rgba(59,130,246,0.95);pointer-events:none;"></span>`
       : '';
 
   const coldBadge =
@@ -101,9 +108,10 @@ export function buildVehicleMarkerInnerHtml(params: {
 
   return `
     <div style="display:flex;flex-direction:column;align-items:center;pointer-events:auto;">
-      <div class="resqai-vehicle-rotator ${haloClass}" style="transform:rotate(${bearing}deg);transition:transform 0.14s linear;border-radius:9999px;padding:2px;box-shadow:${
-        selected ? `0 0 18px ${labelBorder}` : 'none'
-      };">
+      <div class="vehicle-rotator resqai-vehicle-rotator" style="position:relative;transform:rotate(${bearing}deg);border-radius:9999px;padding:2px;${
+        selected ? `box-shadow:0 0 18px ${labelBorder};` : ''
+      }">
+        ${gpuHalo}
         ${buildVehicleSvg(vehicle.type)}
       </div>
       <div style="margin-top:1px;padding:1px 5px;border-radius:6px;background:${labelBg};border:1.5px solid ${labelBorder};color:${labelColor};font-family:monospace;font-size:9px;font-weight:800;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.35);">

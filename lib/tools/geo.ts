@@ -119,6 +119,19 @@ export function computeBearingDegrees(
 }
 
 /**
+ * Interpolates between two heading angles (0-360 deg) along the shortest circular arc
+ * so vehicles turn smoothly around wrap-around boundaries (e.g. 355 deg -> 5 deg).
+ */
+export function smoothBearingAngle(
+  currentDeg: number,
+  targetDeg: number,
+  factor = 0.15
+): number {
+  const delta = ((targetDeg - currentDeg + 540) % 360) - 180;
+  return ((currentDeg + delta * factor) % 360 + 360) % 360;
+}
+
+/**
  * Smoothly interpolates [lng, lat] and directional heading (bearing in degrees)
  * along a multi-point GeoJSON route for normalized progress01 in [0, 1].
  */

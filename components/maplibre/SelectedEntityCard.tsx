@@ -3,6 +3,7 @@
 import React from 'react';
 import {
   Clock,
+  LocateFixed,
   MapPin,
   ShieldCheck,
   Snowflake,
@@ -24,12 +25,14 @@ interface SelectedEntityCardProps {
   supplier: SupplierWarehouse | null;
   hub: ReliefHub | null;
   isNormalLight: boolean;
+  isFollowing?: boolean;
+  onToggleFollow?: (vehicleId: string) => void;
   onDismiss: () => void;
 }
 
 /**
  * High-contrast floating telemetry card summarizing whichever vehicle, depot,
- * or relief hub was clicked on the Leaflet map.
+ * or relief hub was clicked on the Leaflet map, with a "Follow Unit" toggle.
  */
 export const SelectedEntityCard: React.FC<SelectedEntityCardProps> = ({
   vehicle,
@@ -37,6 +40,8 @@ export const SelectedEntityCard: React.FC<SelectedEntityCardProps> = ({
   supplier,
   hub,
   isNormalLight,
+  isFollowing = false,
+  onToggleFollow,
   onDismiss,
 }) => {
   if (!vehicle && !supplier && !hub) return null;
@@ -123,6 +128,21 @@ export const SelectedEntityCard: React.FC<SelectedEntityCardProps> = ({
                 °C · TTL {linkedOrder?.spoilageMinutesRemaining ?? 45}m
               </span>
             </div>
+          )}
+          {onToggleFollow && (
+            <button
+              type="button"
+              onClick={() => onToggleFollow(vehicle.id)}
+              aria-pressed={isFollowing}
+              className={`w-full py-1.5 px-2.5 rounded-xl border text-[10px] font-bold flex items-center justify-center gap-1.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer ${
+                isFollowing
+                  ? 'bg-cyan-600 border-cyan-400 text-white'
+                  : badgeClass
+              }`}
+            >
+              <LocateFixed className="w-3 h-3" aria-hidden="true" />
+              <span>{isFollowing ? 'Following Unit (Pan to Stop)' : 'Follow Unit'}</span>
+            </button>
           )}
         </div>
       )}

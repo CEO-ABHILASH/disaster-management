@@ -60,11 +60,13 @@ interface LiveResponseMapProps {
   compactControls?: boolean;
 }
 
-type SimSpeedMultiplier = 1 | 2 | 5;
+type SimSpeedMultiplier = 1 | 2 | 4;
 
 /**
- * Keyless interactive Leaflet tactical logistics map supporting Satellite (Esri),
- * Normal (OpenStreetMap), and Tactical Dark styles plus 60fps directional vehicle motion.
+ * Keyless interactive Leaflet tactical logistics map featuring:
+ * - User-first viewport lock (initial fit once, disengages auto-follow on manual zoom/drag)
+ * - Persistent 60fps imperative marker pool and shortest-angle rotation
+ * - Animated SVG route flow overlays & GPU opacity beacon halos
  */
 export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
   selectedCity,
@@ -88,6 +90,7 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
 }) => {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
+  const svgRendererRef = useRef<L.SVG | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
 
   const hazardGroupRef = useRef<L.LayerGroup | null>(null);
@@ -95,8 +98,12 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
   const safeRouteGroupRef = useRef<L.LayerGroup | null>(null);
 
   const supplierMarkersRef = useRef<Map<string, L.Marker>>(new Map());
+  const supplierSigsRef = useRef<Map<string, string>>(new Map());
   const hubMarkersRef = useRef<Map<string, L.Marker>>(new Map());
+  const hubSigsRef = useRef<Map<string, string>>(new Map());
   const vehicleMarkersRef = useRef<Map<string, L.Marker>>(new Map());
+  const vehicleIconSigsRef = useRef<Map<string, string>>(new Map());
+  const vehicleRouteSigsRef = useRef<Map<string, string>>(new Map());
 
   const [mapLoaded, setMapLoaded] = useState(false);
   const [internalStyleMode, setInternalStyleMode] = useState<MapStyleMode>(
@@ -104,11 +111,17 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
   );
   const [isSimPlaying, setIsSimPlaying] = useState(true);
   const [simSpeed, setSimSpeed] = useState<SimSpeedMultiplier>(1);
+  const [followVehicleId, setFollowVehicleId] = useState<string | null>(null);
 
   const activeStyleMode = controlledStyleMode ?? internalStyleMode;
   const isNormalLight = activeStyleMode === 'normal';
 
+  const hasInitializedViewportRef = useRef(false);
+  const lastCityIdRef = useRef<string | null>(null);
+  const lastSizeRef = useRef<{ width: number; height: number }>({ width: 0, height: 0 });
+  const followVehicleIdRef = useRef<string | null>(null);
   const routeProgressRef = useRef<Record<string, number>>({});
+  const smoothBearingsRef = useRef<Record<string, number>>({});
   const arrivedDispatchedRef = useRef<Set<string>>(new Set());
   const onVehicleArriveRef = useRef(onVehicleArrive);
   const vehiclesRef = useRef(vehicles);
@@ -123,6 +136,10 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
   }, [vehicles]);
 
   useEffect(() => {
+    followVehicleIdRef.current = followVehicleId;
+  }, [followVehicleId]);
+
+  useEffect(() => {
     const containerEl = mapContainerRef.current;
     if (!containerEl || mapInstanceRef.current) return;
 
@@ -131,8 +148,25 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
       zoom: initialCityRef.current.zoom,
       zoomControl: false,
       attributionControl: false,
-      preferCanvas: true,
     });
+
+    if (!hasInitializedViewportRef.current) {
+      if (typeof map.setView === 'function') {
+        map.setView(
+          [initialCityRef.current.center[1], initialCityRef.current.center[0]],
+          initialCityRef.current.zoom,
+          { animate: false }
+        );
+      }
+      hasInitializedViewportRef.current = true;
+      lastCityIdRef.current = initialCityRef.current.id;
+    }
+
+    const svgRenderer = typeof L.svg === 'function' ? L.svg() : null;
+    if (svgRenderer) {
+      svgRenderer.addTo(map);
+      svgRendererRef.current = svgRenderer;
+    }
 
     L.control.zoom({ position: 'topright' }).addTo(map);
     L.control.attribution({ position: 'bottomright', prefix: false }).addTo(map);
@@ -142,31 +176,76 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
     blockedRouteGroupRef.current = L.layerGroup().addTo(map);
     safeRouteGroupRef.current = L.layerGroup().addTo(map);
 
-    mapInstanceRef.current = map;
-    setMapLoaded(true);
+    // User-first camera control: clear active unit tracking on manual pan or zoom
+    const disengageFollow = () => {
+      if (followVehicleIdRef.current !== null) {
+        followVehicleIdRef.current = null;
+        setFollowVehicleId(null);
+      }
+    };
+    if (typeof map.on === 'function') {
+      map.on('zoomstart', disengageFollow);
+      map.on('dragstart', disengageFollow);
+    }
 
+    lastSizeRef.current = {
+      width: containerEl.clientWidth,
+      height: containerEl.clientHeight,
+    };
+
+    let resizeTimer: ReturnType<typeof setTimeout> | null = null;
     let resizeObserver: ResizeObserver | null = null;
+    const scheduleInvalidateIfResized = (w: number, h: number) => {
+      if (
+        Math.abs(w - lastSizeRef.current.width) <= 2 &&
+        Math.abs(h - lastSizeRef.current.height) <= 2
+      ) {
+        return;
+      }
+      lastSizeRef.current = { width: w, height: h };
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        map.invalidateSize({ animate: false, pan: false });
+      }, 120);
+    };
+
     if (typeof ResizeObserver !== 'undefined') {
-      resizeObserver = new ResizeObserver(() => map.invalidateSize({ animate: false }));
+      resizeObserver = new ResizeObserver((entries) => {
+        const cr = entries[0]?.contentRect;
+        if (cr) scheduleInvalidateIfResized(cr.width, cr.height);
+      });
       resizeObserver.observe(containerEl);
     }
 
-    const handleWindowResize = () => map.invalidateSize({ animate: false });
+    const handleWindowResize = () =>
+      scheduleInvalidateIfResized(containerEl.clientWidth, containerEl.clientHeight);
     window.addEventListener('resize', handleWindowResize);
 
+    mapInstanceRef.current = map;
+    setMapLoaded(true);
+
     const supplierMarkers = supplierMarkersRef.current;
+    const supplierSigs = supplierSigsRef.current;
     const hubMarkers = hubMarkersRef.current;
+    const hubSigs = hubSigsRef.current;
     const vehicleMarkers = vehicleMarkersRef.current;
+    const vehicleIconSigs = vehicleIconSigsRef.current;
+    const vehicleRouteSigs = vehicleRouteSigsRef.current;
 
     return () => {
+      if (resizeTimer) clearTimeout(resizeTimer);
       window.removeEventListener('resize', handleWindowResize);
       resizeObserver?.disconnect();
       supplierMarkers.forEach((m) => m.remove());
       hubMarkers.forEach((m) => m.remove());
       vehicleMarkers.forEach((m) => m.remove());
       supplierMarkers.clear();
+      supplierSigs.clear();
       hubMarkers.clear();
+      hubSigs.clear();
       vehicleMarkers.clear();
+      vehicleIconSigs.clear();
+      vehicleRouteSigs.clear();
       tileLayerRef.current?.remove();
       tileLayerRef.current = null;
       hazardGroupRef.current?.clearLayers();
@@ -175,9 +254,12 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
       hazardGroupRef.current = null;
       blockedRouteGroupRef.current = null;
       safeRouteGroupRef.current = null;
+      svgRendererRef.current = null;
       if (typeof map.off === 'function') map.off();
       map.remove();
       mapInstanceRef.current = null;
+      hasInitializedViewportRef.current = false;
+      lastCityIdRef.current = null;
     };
   }, []);
 
@@ -205,30 +287,49 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
     if (mapLoaded) applyLeafletBasemap(activeStyleMode);
   }, [activeStyleMode, mapLoaded, applyLeafletBasemap]);
 
+  // Only fly camera when the user explicitly selects a DIFFERENT CityPreset ID
   useEffect(() => {
     if (!mapInstanceRef.current || !mapLoaded) return;
-    mapInstanceRef.current.flyTo(
-      [selectedCity.center[1], selectedCity.center[0]],
-      selectedCity.zoom,
-      { duration: 1.1 }
-    );
-  }, [selectedCity, mapLoaded]);
+    if (lastCityIdRef.current !== null && lastCityIdRef.current !== selectedCity.id) {
+      lastCityIdRef.current = selectedCity.id;
+      mapInstanceRef.current.flyTo(
+        [selectedCity.center[1], selectedCity.center[0]],
+        selectedCity.zoom,
+        { duration: 0.9 }
+      );
+    }
+  }, [selectedCity.id, selectedCity.center, selectedCity.zoom, mapLoaded]);
 
   useEffect(() => {
     if (mapLoaded && hazardGroupRef.current) {
-      syncHazardLayer(hazardGroupRef.current, hazards, layers.hazardZones);
+      syncHazardLayer(
+        hazardGroupRef.current,
+        hazards,
+        layers.hazardZones,
+        svgRendererRef.current
+      );
     }
   }, [hazards, layers.hazardZones, mapLoaded]);
 
   useEffect(() => {
     if (mapLoaded && blockedRouteGroupRef.current) {
-      syncBlockedRoutesLayer(blockedRouteGroupRef.current, vehicles, layers.blockedRoutes);
+      syncBlockedRoutesLayer(
+        blockedRouteGroupRef.current,
+        vehicles,
+        layers.blockedRoutes,
+        svgRendererRef.current
+      );
     }
   }, [vehicles, layers.blockedRoutes, mapLoaded]);
 
   useEffect(() => {
     if (mapLoaded && safeRouteGroupRef.current) {
-      syncSafeRoutesLayer(safeRouteGroupRef.current, vehicles, layers.safeRoutes);
+      syncSafeRoutesLayer(
+        safeRouteGroupRef.current,
+        vehicles,
+        layers.safeRoutes,
+        svgRendererRef.current
+      );
     }
   }, [vehicles, layers.safeRoutes, mapLoaded]);
 
@@ -237,6 +338,7 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
     syncSupplierMarkers({
       map: mapInstanceRef.current,
       markers: supplierMarkersRef.current,
+      signatures: supplierSigsRef.current,
       suppliers,
       visible: layers.suppliers,
       selectedSupplierId,
@@ -250,6 +352,7 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
     syncHubMarkers({
       map: mapInstanceRef.current,
       markers: hubMarkersRef.current,
+      signatures: hubSigsRef.current,
       hubs,
       visible: layers.hubs,
       selectedHubId,
@@ -263,7 +366,10 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
     syncVehicleMarkers({
       map: mapInstanceRef.current,
       markers: vehicleMarkersRef.current,
+      iconSignatures: vehicleIconSigsRef.current,
+      routeSignatures: vehicleRouteSigsRef.current,
       routeProgressRef: routeProgressRef.current,
+      smoothBearingsRef: smoothBearingsRef.current,
       vehicles,
       orders,
       visible: layers.vehicles,
@@ -278,9 +384,12 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
     isSimPlaying,
     simSpeed,
     showVehicles: layers.vehicles,
+    mapInstanceRef,
+    followVehicleIdRef,
     vehiclesRef,
     vehicleMarkersRef,
     routeProgressRef,
+    smoothBearingsRef,
     arrivedDispatchedRef,
     onVehicleArriveRef,
   });
@@ -302,15 +411,16 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
   }, [controlledStyleMode, internalStyleMode, applyLeafletBasemap]);
 
   const handleRecenter = () => {
+    setFollowVehicleId(null);
+    followVehicleIdRef.current = null;
     mapInstanceRef.current?.flyTo(
       [selectedCity.center[1], selectedCity.center[0]],
       selectedCity.zoom,
-      { duration: 0.8 }
+      { duration: 0.7 }
     );
   };
 
-  const selectedVehicle =
-    vehicles.find((v) => v.id === selectedVehicleId) ?? null;
+  const selectedVehicle = vehicles.find((v) => v.id === selectedVehicleId) ?? null;
   const linkedOrder =
     selectedVehicle?.assignedOrderId
       ? orders.find((o) => o.id === selectedVehicle.assignedOrderId) ?? null
@@ -338,7 +448,7 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
         aria-label="Interactive Leaflet Supply Chain Logistics Tactical Map"
       />
 
-      {/* Top Camera, 3-Mode Map Switcher & Simulation Speed Bar with zoom clear padding */}
+      {/* Top Camera, 3-Mode Map Switcher & 1x/2x/4x Simulation Controls */}
       <div className="absolute top-3 left-3 right-16 z-20 flex flex-wrap items-center gap-2 pointer-events-none">
         <div
           role="tablist"
@@ -407,7 +517,7 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
               <Gauge className="w-3 h-3" aria-hidden="true" />
             </span>
 
-            {([1, 2, 5] as SimSpeedMultiplier[]).map((spd) => (
+            {([1, 2, 4] as SimSpeedMultiplier[]).map((spd) => (
               <button
                 key={spd}
                 type="button"
@@ -431,11 +541,11 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
         <button
           type="button"
           onClick={handleRecenter}
-          aria-label="Center map on selected region"
+          aria-label="Recenter Hyderabad map viewport"
           className={`pointer-events-auto px-2.5 py-1.5 rounded-xl text-[11px] font-mono font-bold border flex items-center gap-1.5 backdrop-blur-md transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer ${surfaceChipClass}`}
         >
           <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Center</span>
+          <span>Recenter Hyderabad</span>
         </button>
       </div>
 
@@ -446,7 +556,16 @@ export const LiveResponseMap: React.FC<LiveResponseMapProps> = ({
           supplier={selectedSupplier}
           hub={selectedHub}
           isNormalLight={isNormalLight}
-          onDismiss={() => onClearSelection?.()}
+          isFollowing={
+            Boolean(selectedVehicle && followVehicleId === selectedVehicle.id)
+          }
+          onToggleFollow={(vehId) =>
+            setFollowVehicleId((curr) => (curr === vehId ? null : vehId))
+          }
+          onDismiss={() => {
+            setFollowVehicleId(null);
+            onClearSelection?.();
+          }}
         />
       )}
 

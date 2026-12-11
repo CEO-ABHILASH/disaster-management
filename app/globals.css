@@ -100,6 +100,70 @@ button, input, optgroup, select, textarea, a, p, span {
   box-shadow: none !important;
 }
 
+/* Isolate Leaflet-owned transform markers from any external CSS transitions */
+.leaflet-marker-icon {
+  transition: none !important;
+}
+
+@keyframes routeFlow {
+  to {
+    stroke-dashoffset: -40;
+  }
+}
+
+.resqai-safe-route-flow {
+  animation: routeFlow 1.2s linear infinite;
+}
+
+@keyframes coldChainPulseOpacity {
+  0%, 100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.92;
+  }
+}
+
+.cold-chain-halo {
+  animation: coldChainPulseOpacity 1.4s ease-in-out infinite;
+}
+
+@keyframes policeStrobeOpacity {
+  0%, 49% {
+    opacity: 0.95;
+  }
+  50%, 100% {
+    opacity: 0.25;
+  }
+}
+
+.police-strobe-halo-red {
+  animation: policeStrobeOpacity 0.8s steps(2, end) infinite;
+}
+
+.police-strobe-halo-blue {
+  animation: policeStrobeOpacity 0.8s steps(2, end) 0.4s infinite;
+}
+
+@keyframes hazardRingPulse {
+  0%, 100% {
+    fill-opacity: 0.24;
+    stroke-opacity: 0.88;
+  }
+  50% {
+    fill-opacity: 0.14;
+    stroke-opacity: 0.48;
+  }
+}
+
+.resqai-hazard-ring-extreme {
+  animation: hazardRingPulse 2.2s ease-in-out infinite;
+}
+
+.resqai-hazard-ring-high {
+  animation: hazardRingPulse 2.8s ease-in-out infinite;
+}
+
 .leaflet-control-zoom {
   border: 1px solid #334155 !important;
   background: #0F172A !important;
@@ -193,7 +257,13 @@ button, input, optgroup, select, textarea, a, p, span {
   .beacon-glow-anim,
   .tactical-pulse-ring,
   .tactical-siren-flash,
-  .cta-shimmer-glow {
+  .cta-shimmer-glow,
+  .resqai-safe-route-flow,
+  .cold-chain-halo,
+  .police-strobe-halo-red,
+  .police-strobe-halo-blue,
+  .resqai-hazard-ring-extreme,
+  .resqai-hazard-ring-high {
     animation: none !important;
   }
 }
