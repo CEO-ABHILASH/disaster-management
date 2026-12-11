@@ -5,6 +5,7 @@ import {
   computeSafeDetourWaypoints,
   isRouteIntersectingHazard,
 } from '@/lib/tools/hazards';
+import { logger } from '@/lib/logger';
 import { fetchWithRetry } from '@/lib/services/resilience';
 
 export interface ServerRouteOptions {
@@ -84,7 +85,7 @@ export async function resolveSafeServerRoute({
         }
       }
     } catch (err) {
-      console.warn('Google Routes API fallback to geometric detour:', err);
+      logger.warn('Google Routes API fallback to geometric detour', err);
     }
   }
 
@@ -117,7 +118,7 @@ export async function resolveSafeServerRoute({
         }
       }
     } catch (err) {
-      console.warn('OpenRouteService fallback to geometric detour:', err);
+      logger.warn('OpenRouteService fallback to geometric detour', err);
     }
   }
 

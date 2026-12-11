@@ -6,6 +6,7 @@ import {
   SUPPLY_CATEGORIES,
   WeatherHazardZone,
 } from '@/types';
+import { DEFAULT_COLD_CHAIN_TTL_MINUTES } from '@/lib/constants';
 import { calculateRouteDistanceKm, haversineDistanceKm } from './geo';
 import { computeRouteSafetyScore, computeSafeDetourWaypoints } from './hazards';
 
@@ -33,7 +34,9 @@ export function selectBestVehicleForOrder(
   options: { isColdChain?: boolean; spoilageMinutesRemaining?: number } = {}
 ): VehicleAssignmentCandidate | null {
   const isColdChain = options.isColdChain ?? category === 'MEDICAL_KITS';
-  const spoilageTtl = options.spoilageMinutesRemaining ?? (isColdChain ? 45 : 300);
+  const spoilageTtl =
+    options.spoilageMinutesRemaining ??
+    (isColdChain ? DEFAULT_COLD_CHAIN_TTL_MINUTES : 300);
 
   const idleCargoVehicles = vehicles.filter(
     (v) => v.status === 'IDLE' && v.type !== 'POLICE_ESCORT'
@@ -117,8 +120,8 @@ export function selectPrimaryDeficitCategory(hub: ReliefHub): {
           ? 8
           : 4
         : cat === 'GENERATORS'
-        ? 25
-        : 1;
+          ? 25
+          : 1;
     const weight = qty * boost;
     if (weight > bestWeight) {
       bestWeight = weight;

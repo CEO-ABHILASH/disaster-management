@@ -19,6 +19,10 @@ export interface CommandCenterLeftRailProps {
   onSelectRoleFilter: (role: SwarmAgentRole | null) => void;
   onTriggerScenario: (scenario: SwarmScenarioEvent) => void;
   onResetGrid: () => void;
+  isDemoRunning?: boolean;
+  demoStageText?: string | null;
+  onStartGuidedDemo?: () => void;
+  onStopGuidedDemo?: () => void;
   activeVehicles: number;
   totalVehicles: number;
   operationalDepots: number;
@@ -35,6 +39,10 @@ export const CommandCenterLeftRail: React.FC<CommandCenterLeftRailProps> = ({
   onSelectRoleFilter,
   onTriggerScenario,
   onResetGrid,
+  isDemoRunning,
+  demoStageText,
+  onStartGuidedDemo,
+  onStopGuidedDemo,
   activeVehicles,
   totalVehicles,
   operationalDepots,
@@ -58,6 +66,10 @@ export const CommandCenterLeftRail: React.FC<CommandCenterLeftRailProps> = ({
         reasoningSource={reasoningSource}
         onTriggerScenario={onTriggerScenario}
         onResetGrid={onResetGrid}
+        isDemoRunning={isDemoRunning}
+        demoStageText={demoStageText}
+        onStartGuidedDemo={onStartGuidedDemo}
+        onStopGuidedDemo={onStopGuidedDemo}
       />
 
       <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-2.5 shadow-xl">

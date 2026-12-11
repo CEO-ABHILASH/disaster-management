@@ -3,6 +3,7 @@ import {
   geminiVisionHazardSchema,
   parseAiContract,
 } from '@/lib/ai/contract';
+import { logger } from '@/lib/logger';
 import { GEMINI_MODEL_ID, isGeminiConfigured } from '@/lib/services/gemini';
 import { VisionHazardAssessment, VisionPresetId } from '@/types';
 
@@ -209,7 +210,7 @@ export async function analyzeHazardPhoto(
         }
       }
     } catch (err) {
-      console.warn('Gemini Vision multimodal fallback active:', err);
+      logger.warn('Gemini Vision multimodal fallback active', err);
     }
   }
 

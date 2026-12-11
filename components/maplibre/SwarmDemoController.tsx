@@ -4,8 +4,10 @@ import React, { useState } from 'react';
 import {
   Bot,
   Loader2,
+  Play,
   RotateCcw,
   ShieldAlert,
+  Square,
   Waves,
 } from 'lucide-react';
 import { SwarmScenarioEvent } from '@/types';
@@ -16,6 +18,10 @@ interface SwarmDemoControllerProps {
   reasoningSource: 'GEMINI_SWARM_AI' | 'DETERMINISTIC_SWARM_ENGINE';
   onTriggerScenario: (scenario: SwarmScenarioEvent) => Promise<void> | void;
   onResetGrid: () => void;
+  isDemoRunning?: boolean;
+  demoStageText?: string | null;
+  onStartGuidedDemo?: () => void;
+  onStopGuidedDemo?: () => void;
 }
 
 const SWARM_PIPELINE_STAGES = [
@@ -30,6 +36,10 @@ export const SwarmDemoController: React.FC<SwarmDemoControllerProps> = ({
   reasoningSource,
   onTriggerScenario,
   onResetGrid,
+  isDemoRunning = false,
+  demoStageText = null,
+  onStartGuidedDemo,
+  onStopGuidedDemo,
 }) => {
   const [lastTriggered, setLastTriggered] = useState<string>('Ready');
 
@@ -137,6 +147,45 @@ export const SwarmDemoController: React.FC<SwarmDemoControllerProps> = ({
           </span>
           <kbd className="px-1.5 py-0.5 rounded bg-black/30 text-[9px] text-cyan-100">3</kbd>
         </button>
+
+        {onStartGuidedDemo && (
+          <button
+            type="button"
+            onClick={() =>
+              isDemoRunning ? onStopGuidedDemo?.() : onStartGuidedDemo()
+            }
+            aria-label={
+              isDemoRunning ? 'Stop 20 second guided demo' : 'Run 20 second guided crisis demo'
+            }
+            className={`w-full py-2 px-3 rounded-xl border font-bold text-[11px] flex items-center justify-between gap-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer ${
+              isDemoRunning
+                ? 'bg-emerald-950 border-emerald-400 text-emerald-100'
+                : 'bg-slate-900 hover:bg-slate-800 border-emerald-500/50 text-emerald-200'
+            }`}
+          >
+            <span className="flex items-center gap-2">
+              {isDemoRunning ? (
+                <Square className="w-3.5 h-3.5 text-rose-300" aria-hidden="true" />
+              ) : (
+                <Play className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
+              )}
+              <span>{isDemoRunning ? 'Stop 20s Demo' : 'Run 20s Demo'}</span>
+            </span>
+            <span className="px-1.5 py-0.5 rounded bg-emerald-950 text-[9px] text-emerald-300 border border-emerald-500/40">
+              AUTO-DEMO
+            </span>
+          </button>
+        )}
+
+        {demoStageText && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="p-2 rounded-xl bg-emerald-950/70 border border-emerald-500/40 text-[10px] text-emerald-200 leading-snug"
+          >
+            {demoStageText}
+          </div>
+        )}
       </div>
     </section>
   );

@@ -38,6 +38,7 @@ async function assertZeroSevereAxeViolations(container: HTMLElement) {
 
 describe('WCAG Accessibility Audits Across All Pages (axe-core)', () => {
   beforeEach(() => {
+    window.localStorage.clear();
     vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
       const url = typeof input === 'string' ? input : input.toString();
       if (url.includes('/api/health') || url.includes('/api/ai-status')) {

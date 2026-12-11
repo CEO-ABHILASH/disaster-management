@@ -1,6 +1,5 @@
-const EARTH_RADIUS_KM = 6371;
-/** Approximate kilometers per degree of latitude. */
-export const KM_PER_DEG_LAT = 111.32;
+import { EARTH_RADIUS_KM, KM_PER_DEG_LAT } from '@/lib/constants';
+export { KM_PER_DEG_LAT };
 
 /** Converts an angle in degrees to radians. */
 export function toRadians(deg: number): number {

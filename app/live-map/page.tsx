@@ -8,6 +8,7 @@ import { CITIES_DATA } from '@/data/logisticsData';
 import { useEmergency } from '@/context/EmergencyContext';
 import { CityPreset } from '@/types';
 import { CitySelector } from '@/components/maplibre/CitySelector';
+import { MapErrorBoundary } from '@/components/map/MapErrorBoundary';
 import { MapLayerControl, MapLayerState } from '@/components/maplibre/MapLayerControl';
 import { SwarmDemoController } from '@/components/maplibre/SwarmDemoController';
 import { IncidentDetailPanel } from '@/components/maplibre/IncidentDetailPanel';
@@ -171,32 +172,42 @@ export default function LiveMapPage() {
         </aside>
 
         <div className="flex-1 relative min-h-[540px] lg:min-h-[680px] rounded-3xl overflow-hidden border border-slate-800">
-          <LiveResponseMap
-            selectedCity={selectedCity}
-            suppliers={suppliers}
-            hubs={hubs}
-            hazards={hazards}
-            vehicles={vehicles}
-            orders={orders}
-            selectedHubId={selectedHubId}
-            selectedSupplierId={selectedSupplierId}
-            selectedVehicleId={selectedVehicleId}
-            layers={layers}
-            styleMode={mapStyleMode}
-            onStyleModeChange={setMapStyleMode}
-            onSelectHub={(id) => {
-              setSelectedHubId(id);
-              setSelectedVehicleId(null);
-            }}
-            onSelectSupplier={(id) => {
-              setSelectedSupplierId(id);
-              setSelectedVehicleId(null);
-            }}
-            onSelectVehicle={(id) => {
-              setSelectedVehicleId(id);
-              setSelectedHubId(null);
-            }}
-          />
+          <MapErrorBoundary>
+            <LiveResponseMap
+              selectedCity={selectedCity}
+              suppliers={suppliers}
+              hubs={hubs}
+              hazards={hazards}
+              vehicles={vehicles}
+              orders={orders}
+              selectedHubId={selectedHubId}
+              selectedSupplierId={selectedSupplierId}
+              selectedVehicleId={selectedVehicleId}
+              layers={layers}
+              styleMode={mapStyleMode}
+              onStyleModeChange={setMapStyleMode}
+              onClearSelection={() => {
+                setSelectedHubId(null);
+                setSelectedSupplierId(null);
+                setSelectedVehicleId(null);
+              }}
+              onSelectHub={(id) => {
+                setSelectedHubId(id);
+                setSelectedVehicleId(null);
+                setSelectedSupplierId(null);
+              }}
+              onSelectSupplier={(id) => {
+                setSelectedSupplierId(id);
+                setSelectedVehicleId(null);
+                setSelectedHubId(null);
+              }}
+              onSelectVehicle={(id) => {
+                setSelectedVehicleId(id);
+                setSelectedHubId(null);
+                setSelectedSupplierId(null);
+              }}
+            />
+          </MapErrorBoundary>
 
           <div className="absolute bottom-5 left-4 z-20 max-w-[330px]">
             <SwarmDemoController

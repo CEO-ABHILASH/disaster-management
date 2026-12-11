@@ -5,8 +5,10 @@ import dynamic from 'next/dynamic';
 import { Bot, ChevronUp, Map as MapIcon, Radio } from 'lucide-react';
 import { CITIES_DATA } from '@/data/logisticsData';
 import { useEmergency } from '@/context/EmergencyContext';
+import { useCrisisDemo } from '@/hooks/useCrisisDemo';
 import { CityPreset, SwarmAgentRole } from '@/types';
 import { AIReasoningTrace } from '@/components/amicro/AIReasoningTrace';
+import { MapErrorBoundary } from '@/components/map/MapErrorBoundary';
 import { MapLayerState } from '@/components/maplibre/MapLayerControl';
 import { SwarmDemoController } from '@/components/maplibre/SwarmDemoController';
 import { AICopilot } from './AICopilot';
@@ -92,6 +94,31 @@ export const PalantirCommandCenter: React.FC = () => {
   );
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [mobileSheet, setMobileSheet] = useState<MobileSheetMode>('map');
+
+  const {
+    isDemoRunning,
+    demoStageText,
+    demoToast,
+    startGuidedDemo,
+    stopGuidedDemo,
+    dismissDemoToast,
+  } = useCrisisDemo({
+    runSwarmCycle,
+    onOpenReasoningDrawer: () => {
+      setRightCollapsed(false);
+      setActiveTab('reasoning');
+    },
+    onHighlightMedicalEscort: () => {
+      const medVeh = vehicles.find((v) => v.type === 'MEDICAL_COLD_CHAIN');
+      if (medVeh) setSelectedVehicleId(medVeh.id);
+    },
+    onHighlightRerouting: () => {
+      const rerouted =
+        vehicles.find((v) => v.status === 'REROUTING') ||
+        vehicles.find((v) => v.status === 'EN_ROUTE');
+      if (rerouted) setSelectedVehicleId(rerouted.id);
+    },
+  });
 
   const selectedHub = useMemo(
     () => hubs.find((h) => h.id === selectedHubId) ?? hubs[0]!,
@@ -195,6 +222,10 @@ export const PalantirCommandCenter: React.FC = () => {
         autoSwarmActive={autoSwarmActive}
         onToggleAutoSwarm={toggleAutoSwarm}
         watchdogCountdownSec={watchdogCountdownSec}
+        onResetDemo={() => {
+          stopGuidedDemo();
+          resetSwarmState();
+        }}
         shortcutsOpen={shortcutsOpen}
         onToggleShortcuts={() => setShortcutsOpen((o) => !o)}
         audioMuted={audioMuted}
@@ -219,7 +250,14 @@ export const PalantirCommandCenter: React.FC = () => {
             reasoningSource={reasoningSource}
             onSelectRoleFilter={handleSelectTopologyRole}
             onTriggerScenario={(scenario) => void runSwarmCycle(scenario)}
-            onResetGrid={resetSwarmState}
+            onResetGrid={() => {
+              stopGuidedDemo();
+              resetSwarmState();
+            }}
+            isDemoRunning={isDemoRunning}
+            demoStageText={demoStageText}
+            onStartGuidedDemo={startGuidedDemo}
+            onStopGuidedDemo={stopGuidedDemo}
             activeVehicles={activeVehicles}
             totalVehicles={vehicles.length}
             operationalDepots={operationalDepots}
@@ -232,37 +270,65 @@ export const PalantirCommandCenter: React.FC = () => {
           aria-label="Tactical Map Workspace"
           className="flex-1 min-w-0 h-full relative z-0 overflow-hidden bg-slate-950"
         >
-          <LiveResponseMap
-            selectedCity={selectedCity}
-            suppliers={suppliers}
-            hubs={hubs}
-            hazards={hazards}
-            vehicles={vehicles}
-            orders={orders}
-            selectedHubId={selectedHubId}
-            selectedSupplierId={selectedSupplierId}
-            selectedVehicleId={selectedVehicleId}
-            layers={layers}
-            styleMode={mapStyleMode}
-            onStyleModeChange={setMapStyleMode}
-            onVehicleArrive={handleVehicleArrive}
-            onSelectHub={(id) => {
-              setSelectedHubId(id);
-              setSelectedVehicleId(null);
-              setRightCollapsed(false);
-              setActiveTab('dispatch');
-            }}
-            onSelectSupplier={(id) => {
-              setSelectedSupplierId(id);
-              setSelectedVehicleId(null);
-              setRightCollapsed(false);
-              setActiveTab('inventory');
-            }}
-            onSelectVehicle={(id) => {
-              setSelectedVehicleId(id);
-              setSelectedHubId(null);
-            }}
-          />
+          {demoToast && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="absolute top-14 left-1/2 -translate-x-1/2 z-30 max-w-md w-[90%] px-4 py-2.5 rounded-2xl bg-emerald-950/95 border border-emerald-400/70 text-emerald-100 text-xs font-mono font-bold shadow-2xl flex items-center justify-between gap-3 backdrop-blur-md"
+            >
+              <span>{demoToast}</span>
+              <button
+                type="button"
+                onClick={dismissDemoToast}
+                aria-label="Dismiss demo completion toast"
+                className="px-2 py-0.5 rounded bg-emerald-900 hover:bg-emerald-800 text-[10px] cursor-pointer"
+              >
+                OK
+              </button>
+            </div>
+          )}
+
+          <MapErrorBoundary>
+            <LiveResponseMap
+              selectedCity={selectedCity}
+              suppliers={suppliers}
+              hubs={hubs}
+              hazards={hazards}
+              vehicles={vehicles}
+              orders={orders}
+              selectedHubId={selectedHubId}
+              selectedSupplierId={selectedSupplierId}
+              selectedVehicleId={selectedVehicleId}
+              layers={layers}
+              styleMode={mapStyleMode}
+              onStyleModeChange={setMapStyleMode}
+              onVehicleArrive={handleVehicleArrive}
+              onClearSelection={() => {
+                setSelectedHubId(null);
+                setSelectedSupplierId(null);
+                setSelectedVehicleId(null);
+              }}
+              onSelectHub={(id) => {
+                setSelectedHubId(id);
+                setSelectedVehicleId(null);
+                setSelectedSupplierId(null);
+                setRightCollapsed(false);
+                setActiveTab('dispatch');
+              }}
+              onSelectSupplier={(id) => {
+                setSelectedSupplierId(id);
+                setSelectedVehicleId(null);
+                setSelectedHubId(null);
+                setRightCollapsed(false);
+                setActiveTab('inventory');
+              }}
+              onSelectVehicle={(id) => {
+                setSelectedVehicleId(id);
+                setSelectedHubId(null);
+                setSelectedSupplierId(null);
+              }}
+            />
+          </MapErrorBoundary>
         </section>
 
         {!rightCollapsed && (
@@ -340,7 +406,14 @@ export const PalantirCommandCenter: React.FC = () => {
                   isRunning={isSwarmRunning}
                   reasoningSource={reasoningSource}
                   onTriggerScenario={(scenario) => void runSwarmCycle(scenario)}
-                  onResetGrid={resetSwarmState}
+                  onResetGrid={() => {
+                    stopGuidedDemo();
+                    resetSwarmState();
+                  }}
+                  isDemoRunning={isDemoRunning}
+                  demoStageText={demoStageText}
+                  onStartGuidedDemo={startGuidedDemo}
+                  onStopGuidedDemo={stopGuidedDemo}
                 />
                 <AICopilot />
               </div>

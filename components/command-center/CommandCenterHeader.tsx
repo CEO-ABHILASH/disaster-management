@@ -12,6 +12,7 @@ import {
   PanelRightClose,
   PanelRightOpen,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   Volume2,
   VolumeX,
@@ -38,6 +39,7 @@ export interface CommandCenterHeaderProps {
   autoSwarmActive: boolean;
   onToggleAutoSwarm: () => void;
   watchdogCountdownSec: number;
+  onResetDemo: () => void;
   shortcutsOpen: boolean;
   onToggleShortcuts: () => void;
   audioMuted: boolean;
@@ -66,6 +68,7 @@ export const CommandCenterHeader: React.FC<CommandCenterHeaderProps> = ({
   autoSwarmActive,
   onToggleAutoSwarm,
   watchdogCountdownSec,
+  onResetDemo,
   shortcutsOpen,
   onToggleShortcuts,
   audioMuted,
@@ -186,6 +189,17 @@ export const CommandCenterHeader: React.FC<CommandCenterHeaderProps> = ({
           styleMode={mapStyleMode}
           onSelectStyleMode={onSelectStyleMode}
         />
+
+        <button
+          type="button"
+          onClick={onResetDemo}
+          aria-label="Reset demo state to initial Hyderabad seed data"
+          title="Reset Demo"
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 hover:text-white text-[10px] font-mono font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer"
+        >
+          <RotateCcw className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />
+          <span className="hidden xl:inline">Reset Demo</span>
+        </button>
 
         <button
           type="button"

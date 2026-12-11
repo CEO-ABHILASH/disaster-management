@@ -4,6 +4,7 @@ import {
   geminiSwarmReasoningSchema,
   parseAiContract,
 } from '@/lib/ai/contract';
+import { logger } from '@/lib/logger';
 import {
   CopilotDirectiveIntent,
   GeminiTelemetryStatus,
@@ -196,7 +197,7 @@ export async function enrichSwarmReasoning(params: {
       return { refinedLogs: parsed.refinedLogs, usedGemini: true };
     }
   } catch (err) {
-    console.warn('Gemini reasoning enrichment fallback active:', err);
+    logger.warn('Gemini reasoning enrichment fallback active', err);
   }
 
   return { refinedLogs: [], usedGemini: false };
@@ -268,7 +269,7 @@ export async function interpretCommanderDirective(params: {
         };
       }
     } catch (err) {
-      console.warn('Gemini copilot directive fallback active:', err);
+      logger.warn('Gemini copilot directive fallback active', err);
     }
   }
 

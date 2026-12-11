@@ -2,6 +2,11 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { INITIAL_HAZARDS } from '@/data/logisticsData';
 import { withApiHandler } from '@/lib/api/handler';
+import {
+  DEFAULT_WEATHER_COORDS,
+  TTL_CACHE_DEFAULT_MS,
+} from '@/lib/constants';
+import { logger } from '@/lib/logger';
 import { hazardSchema } from '@/lib/schemas/api';
 import {
   fetchWithRetry,
@@ -13,11 +18,21 @@ import { WeatherHazardZone, WeatherTelemetry } from '@/types';
 
 export const maxDuration = 30;
 
-const weatherCache = new TTLCache<WeatherTelemetry>(60_000);
+const weatherCache = new TTLCache<WeatherTelemetry>(TTL_CACHE_DEFAULT_MS);
 
 const queryCoordSchema = z.object({
-  lat: z.coerce.number().finite().min(-90).max(90).default(17.415),
-  lng: z.coerce.number().finite().min(-180).max(180).default(78.445),
+  lat: z.coerce
+    .number()
+    .finite()
+    .min(-90)
+    .max(90)
+    .default(DEFAULT_WEATHER_COORDS.lat),
+  lng: z.coerce
+    .number()
+    .finite()
+    .min(-180)
+    .max(180)
+    .default(DEFAULT_WEATHER_COORDS.lng),
 });
 
 const postWeatherSchema = z.object({
@@ -93,7 +108,7 @@ async function fetchWeatherSnapshot(
       }
     }
   } catch (err) {
-    console.warn('Open-Meteo unavailable, using deterministic weather fallback:', err);
+    logger.warn('Open-Meteo unavailable, using deterministic weather fallback', err);
   }
 
   if (!telemetry) {

@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import { defaultLogisticsRepository } from '@/lib/repositories/logisticsRepository';
 import { AuditRecord, ReliefOrder } from '@/types';
 
@@ -70,7 +71,7 @@ export async function persistSwarmSnapshot(params: {
         };
       }
     } catch (err) {
-      console.warn('Firestore persistence unavailable, using in-memory store:', err);
+      logger.warn('Firestore persistence unavailable, using in-memory store', err);
     }
   }
 

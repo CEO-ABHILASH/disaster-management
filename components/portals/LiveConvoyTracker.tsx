@@ -12,6 +12,7 @@ import {
   Truck,
 } from 'lucide-react';
 import { CITIES_DATA } from '@/data/logisticsData';
+import { MapErrorBoundary } from '@/components/map/MapErrorBoundary';
 import {
   LogisticsVehicle,
   MapStyleMode,
@@ -271,39 +272,41 @@ export const LiveConvoyTracker: React.FC<LiveConvoyTrackerProps> = ({
             </div>
 
             <div className="h-[320px] rounded-2xl overflow-hidden border border-slate-800">
-              <LiveResponseMap
-                selectedCity={{
-                  id: 'tracker-focus',
-                  name: trackedHub?.name ?? 'Hyderabad Metro',
-                  center: trackedHub
-                    ? [trackedHub.lng, trackedHub.lat]
-                    : fallbackCenter,
-                  zoom: 11.4,
-                  regionLabel: 'Convoy Approach Preview',
-                }}
-                suppliers={suppliers}
-                hubs={hubs}
-                hazards={hazards}
-                vehicles={vehicles}
-                orders={orders}
-                selectedHubId={trackedOrder.hubId}
-                selectedSupplierId={trackedOrder.supplierId}
-                selectedVehicleId={trackedOrder.vehicleId}
-                layers={{
-                  suppliers: true,
-                  hubs: true,
-                  vehicles: true,
-                  hazardZones: true,
-                  safeRoutes: true,
-                  blockedRoutes: true,
-                }}
-                styleMode={miniStyleMode}
-                onStyleModeChange={onMiniStyleModeChange}
-                onSelectHub={() => undefined}
-                onSelectSupplier={() => undefined}
-                onSelectVehicle={() => undefined}
-                compactControls={true}
-              />
+              <MapErrorBoundary fallbackHeightClass="h-[320px]">
+                <LiveResponseMap
+                  selectedCity={{
+                    id: 'tracker-focus',
+                    name: trackedHub?.name ?? 'Hyderabad Metro',
+                    center: trackedHub
+                      ? [trackedHub.lng, trackedHub.lat]
+                      : fallbackCenter,
+                    zoom: 11.4,
+                    regionLabel: 'Convoy Approach Preview',
+                  }}
+                  suppliers={suppliers}
+                  hubs={hubs}
+                  hazards={hazards}
+                  vehicles={vehicles}
+                  orders={orders}
+                  selectedHubId={trackedOrder.hubId}
+                  selectedSupplierId={trackedOrder.supplierId}
+                  selectedVehicleId={trackedOrder.vehicleId}
+                  layers={{
+                    suppliers: true,
+                    hubs: true,
+                    vehicles: true,
+                    hazardZones: true,
+                    safeRoutes: true,
+                    blockedRoutes: true,
+                  }}
+                  styleMode={miniStyleMode}
+                  onStyleModeChange={onMiniStyleModeChange}
+                  onSelectHub={() => undefined}
+                  onSelectSupplier={() => undefined}
+                  onSelectVehicle={() => undefined}
+                  compactControls={true}
+                />
+              </MapErrorBoundary>
             </div>
           </div>
         </div>

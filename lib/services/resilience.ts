@@ -1,3 +1,9 @@
+import {
+  API_RATE_LIMITS,
+  RATE_LIMIT_WINDOW_MS,
+  TTL_CACHE_DEFAULT_MS,
+} from '@/lib/constants';
+
 /**
  * Lightweight in-memory TTL cache for server route handlers.
  */
@@ -5,7 +11,7 @@ export class TTLCache<T> {
   private store = new Map<string, { value: T; expiresAt: number }>();
   private readonly defaultTtlMs: number;
 
-  constructor(defaultTtlMs = 60_000) {
+  constructor(defaultTtlMs = TTL_CACHE_DEFAULT_MS) {
     this.defaultTtlMs = defaultTtlMs;
   }
 
@@ -55,7 +61,10 @@ export class TokenBucketRateLimiter {
   private readonly capacity: number;
   private readonly refillIntervalMs: number;
 
-  constructor(capacity = 30, refillIntervalMs = 60_000) {
+  constructor(
+    capacity = 30,
+    refillIntervalMs = RATE_LIMIT_WINDOW_MS
+  ) {
     this.capacity = capacity;
     this.refillIntervalMs = refillIntervalMs;
   }
@@ -167,10 +176,28 @@ export function extractClientIp(headers: Headers): string {
   return headers.get('x-real-ip') || 'local-client';
 }
 
-export const weatherRateLimiter = new TokenBucketRateLimiter(40, 60_000);
-export const routeRateLimiter = new TokenBucketRateLimiter(40, 60_000);
-export const swarmRateLimiter = new TokenBucketRateLimiter(25, 60_000);
-export const copilotRateLimiter = new TokenBucketRateLimiter(20, 60_000);
-export const aiStatusRateLimiter = new TokenBucketRateLimiter(60, 60_000);
-export const visionRateLimiter = new TokenBucketRateLimiter(15, 60_000);
+export const weatherRateLimiter = new TokenBucketRateLimiter(
+  API_RATE_LIMITS.weather,
+  RATE_LIMIT_WINDOW_MS
+);
+export const routeRateLimiter = new TokenBucketRateLimiter(
+  API_RATE_LIMITS.routes,
+  RATE_LIMIT_WINDOW_MS
+);
+export const swarmRateLimiter = new TokenBucketRateLimiter(
+  API_RATE_LIMITS.swarm,
+  RATE_LIMIT_WINDOW_MS
+);
+export const copilotRateLimiter = new TokenBucketRateLimiter(
+  API_RATE_LIMITS.copilot,
+  RATE_LIMIT_WINDOW_MS
+);
+export const aiStatusRateLimiter = new TokenBucketRateLimiter(
+  API_RATE_LIMITS.aiStatus,
+  RATE_LIMIT_WINDOW_MS
+);
+export const visionRateLimiter = new TokenBucketRateLimiter(
+  API_RATE_LIMITS.vision,
+  RATE_LIMIT_WINDOW_MS
+);
 

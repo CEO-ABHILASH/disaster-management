@@ -2,7 +2,7 @@
 
 A resilient, multi-agent disaster relief supply chain platform built with **Next.js 14 (App Router)**, **TypeScript**, **Google Gemini (`@google/genai`)**, **Google Routes API**, and **Leaflet (OpenStreetMap & Esri World Imagery)**, configured for zero-secret-leakage deployment on **Vercel**.
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for the complete module breakdown and rationale for Google Gemini integration.
+See [docs/architecture.md](./docs/architecture.md) and [SECURITY.md](./SECURITY.md) for the complete module breakdown, fault-tolerance boundaries, and security architecture.
 
 ---
 
@@ -39,7 +39,7 @@ RESQAI separates **deterministic optimization & safety guardrails** (`lib/tools/
 6. **XAI Counterfactuals & Impact Telemetry (`AIReasoningTrace.tsx`, `IncidentReplayView.tsx`)** — Delta KPIs (*Delivery Time Saved*, *Hazard Exposure Avoided*, *Cold-Chain Spoilage Prevented*) and interactive timeline scrubber.
 7. **Deterministic Safety Guardrails & Audit Terminal (`guardrail.ts`, `AuditTerminal.tsx`, `/trust`)** — Immutable `[DISPATCH]`, `[GUARDRAIL PASS]`, `[ROUTE_VETO]`, `[GUARDRAIL BLOCK]`, and `[DELIVERED]` enforcement logs plus public Safety & Transparency page (`app/trust/page.tsx`).
 8. **Live Gemini Health Diagnostics (`/api/health`, `/api/ai-status`)** — Real-time header pill (`Live` vs `Fallback Mode • Add GEMINI_API_KEY`) reporting both Google Gemini (`gemini-3.5-flash-lite`) and Google Routes API configuration without exposing secrets.
-9. **Multi-Surface 6-Route Mission-Control UX (`/`, `/command-center`, `/user-portal`, `/supervisor`, `/fleet`, `/trust`)** — Animated overview with `RadarSweep`, non-overlapping 3-column `100dvh` Leaflet Operations Console (`Satellite | Normal | Tactical Dark` keyless tiles, animated directional SVGs, mobile bottom sheets), Field User Request & Vision Hazard Portal, One-Tap Department Supervisor Portal, dedicated Fleet Grid page, and `Space` / `1` / `2` / `3` / `?` / `Esc` shortcuts.
+9. **Multi-Surface 6-Route Mission-Control UX (`/`, `/command-center`, `/user-portal`, `/supervisor`, `/fleet`, `/trust`)** — Animated overview with `RadarSweep`, non-overlapping 3-column `100dvh` Leaflet (`leaflet` + OpenStreetMap + Esri) Operations Console wrapped in `<MapErrorBoundary>`, **1-Click Guided 20s Crisis Demo (`Run 20s Demo`)**, `Reset Demo` state wipe, post-mount `localStorage` persistence, dedicated Next.js recovery routes (`error.tsx`, `not-found.tsx`, `loading.tsx`), clean custom hooks (`hooks/useSwarmWatchdog.ts`, `hooks/useVehicleAnimation.ts`, `hooks/useCrisisDemo.ts`), and `Space` / `1` / `2` / `3` / `?` / `Esc` shortcuts.
 
 ---
 

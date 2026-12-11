@@ -104,6 +104,7 @@ import { AdminFleetMovementView } from '@/components/admin/AdminFleetMovementVie
 
 describe('Leaflet Map Switcher, Animated Vehicle Bearings & Dual Portals', () => {
   beforeEach(() => {
+    window.localStorage.clear();
     mockTileLayerCalls.length = 0;
     vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
       const url = typeof input === 'string' ? input : input.toString();
